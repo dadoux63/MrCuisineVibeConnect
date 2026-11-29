@@ -128,6 +128,15 @@ class Prefs(context: Context) {
     var sound: Boolean by boolPref("sound", true)
     /** Mise en veille de l'écran après ce nombre de minutes sans geste (0 : jamais). */
     var standbyMinutes: Int by intPref("standbyMinutes", 10)
+    /** Pendant un programme, minutes sans geste avant que l'écran baisse sa luminosité (0 : jamais). */
+    var jobDimMinutes: Int by intPref("jobDimMinutes", 0)
+    /** Cette luminosité réduite, en pour cent ; 0 : la plus faible que l'écran sait tenir. */
+    var jobDimBrightness: Int by intPref("jobDimBrightness", 20)
+    /**
+     * Pendant un programme, minutes sans geste avant que l'écran passe au noir comme en veille, avec l'étape et
+     * son temps restant à la place de l'heure (0 : jamais).
+     */
+    var jobStandbyMinutes: Int by intPref("jobStandbyMinutes", 0)
 
     /**
      * Ancien réglage de la molette pendant la veille : « normal » (inchangée), « dim » (veilleuse blanche
@@ -138,6 +147,19 @@ class Prefs(context: Context) {
         get() = p.getString("standbyKnob", null)
             ?: if (p.getBoolean("standbyKnobLight", true)) "dim" else "normal"
         set(v) { p.edit().putString("standbyKnob", v).apply() }
+
+    /**
+     * Extinction totale (#74, Connect relié à sa base) : en veille au repos, la base coupe ses relais et le
+     * rétroéclairage s'éteint.
+     */
+    var deepSleep: Boolean by boolPref("deepSleep", false)
+    /**
+     * Extinction totale en cours : le rétroéclairage est à 0 et la base en veille. Encore vrai au démarrage de
+     * Toque (mise à jour, plantage pendant la veille) : on les rallume. Écrit tout de suite, hors du fil de l'interface.
+     */
+    var deepSleepActive: Boolean by boolPref("deepSleepActive", false, sync = true)
+    /** Luminosité du rétroéclairage avant l'extinction totale (0 : pas encore lue). */
+    var backlightLevel: Int by intPref("backlightLevel", 0)
 
     /** Code couleur sur l'anneau de la molette (problème, pause, à vous, en cours). */
     var knobColours: Boolean by boolPref("knobColours", true)

@@ -326,6 +326,9 @@ class MachineService : Service() {
             Ipc.REGISTER -> {
                 if (to != null && clients.none { it.binder == to.binder }) clients += to
                 lastSent = null
+                // Un écran qui se connecte est éveillé : une extinction totale d'un Toque redémarré entre-temps
+                // ne laisse pas la base en veille (elle refuserait alors tout programme).
+                l.post { c -> c.setStandby(false) }
             }
             Ipc.UNREGISTER -> clients.removeAll { it.binder == to?.binder }
             Ipc.START_JOB -> {
@@ -379,6 +382,10 @@ class MachineService : Service() {
             Ipc.RESUME_PORT -> {
                 l.resumePort()
                 reply(to, id, Verdict.OK)
+            }
+            Ipc.STANDBY -> {
+                val enabled = data.getBoolean("standby")
+                l.post { c -> c.setStandby(enabled) }
             }
             Ipc.SIM -> {
                 val b = sim

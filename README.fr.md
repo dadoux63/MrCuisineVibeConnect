@@ -175,7 +175,8 @@ distributions pas encore essayées.
   dans la liste. Les réglages écrits dans les étapes (« 5 min/100 °C/vitesse 1 », « 10 sec/vitesse 5 »,
   « Turbo 3 fois », « mode pétrin 2 min ») sont proposés et à vérifier avant de partir, comme pour les
   recettes importées. Le robot ne garde qu'un jeton (« Toque (robot) », révocable dans Mealie), jamais
-  le mot de passe.
+  le mot de passe. Les mots que Toque lit dans les étapes, et les pesées qu'il propose (« Ajouter 20 g
+  d'huile d'olive ») : [docs/MEALIE.md](docs/MEALIE.md).
 - **Auteur, notes et avis** : chaque recette affiche qui l'a publiée et sa note sur le site, et la
   fiche charge les commentaires des utilisateurs (avec les réponses de Monsieur Cuisine).
 - **Recherche qui marche** : insensible aux accents, aux pluriels et aux fautes de frappe
@@ -224,9 +225,13 @@ distributions pas encore essayées.
   d'après le premier serveur qui répond : l'heure est juste en quelques secondes au lieu de rester
   sur 01:00. Réglable à la main dans Réglages › Langue et heure. L'heure ne s'affiche qu'une fois juste.
 - **Mise en veille**, comme l'appli d'origine : après quelques minutes sans toucher l'écran ni le
-  bouton rotatif (de 2 à 30 min, ou jamais, dans Réglages › Écran), un écran noir assombri affiche
-  l'heure, et la température du bol quand il est chaud. Jamais pendant un programme ni sur la
-  balance. Le geste qui réveille ne fait rien d'autre. Pendant la veille, l'anneau de la molette
+  bouton rotatif (de 2 à 30 min, ou jamais, dans Réglages › Écran › Veille de l'écran), un écran noir
+  assombri affiche l'heure, et la température du bol quand il est chaud. Le geste qui réveille ne fait
+  rien d'autre. Pendant un long programme (un yaourt dure 8 h), l'écran peut baisser sa luminosité,
+  puis passer au noir avec l'étape et le temps restant ; les deux sont coupés par défaut, et une
+  pause, la fin, une alerte, le couvercle ou la balance le rallument. Sur le Connect, l'**extinction
+  totale** (*Réglages › Écran*) coupe aussi l'alimentation de la base moteur et le rétroéclairage quand rien ne tourne ;
+  rien ne peut démarrer avant qu'on touche l'écran du robot, pas même depuis un téléphone. Pendant la veille, l'anneau de la molette
   garde sa lumière, la baisse (cinq niveaux, jamais plus forte qu'allumé) ou s'éteint. Sa luminosité
   allumé se règle aussi, et, si le code couleur est coupé, sa couleur allumé et en veille, parmi
   celles que ses LED rouge, verte et blanche savent faire (Réglages › Molette et sons › Lumière de la

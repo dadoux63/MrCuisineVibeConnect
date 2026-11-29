@@ -75,6 +75,8 @@ class TopBar(private val a: MainActivity) : LinearLayout(a) {
     private val lid = barChip(tr("Couvercle ouvert"), Icon.Kind.LID, Ui.WARN, 0x33FFC14D)
     private val bowl = barChip(tr("Bol retiré"), Icon.Kind.POT, Ui.WARN, 0x33FFC14D)
     private val link = barChip("", Icon.Kind.LINK, Ui.TEXT2)
+    /** La pastille de liaison n'a que son icône (vrai robot, base prête, aucune alerte). */
+    private var linkQuiet = false
     private val clock = barChip("", Icon.Kind.CLOCK, Ui.TEXT)
     private val hideKeyboard = barChip(tr("Masquer le clavier"), Icon.Kind.KEYBOARD_HIDE, Ui.ACCENT_INK, Ui.ACCENT_DIM).apply {
         val r = ITEM / 2f
@@ -306,6 +308,16 @@ class TopBar(private val a: MainActivity) : LinearLayout(a) {
         Ui.setText(ltv, label)
         if (ltv.currentTextColor != color) ltv.setTextColor(color)
         (link.getChildAt(0) as Icon).color = color
+        // #131 : sur le vrai robot, quand tout va bien, l'icône verte suffit et laisse la place aux titres ; le
+        // texte revient au moindre souci (connexion, liaison perdue, alerte) et reste en démo et en jumeau.
+        val quiet = !s.hasFault && s.link == LinkState.READY && !simulated
+        if (quiet != linkQuiet) {
+            linkQuiet = quiet
+            ltv.visibility = if (quiet) View.GONE else View.VISIBLE
+            (link.getChildAt(0).layoutParams as LayoutParams).rightMargin = Ui.u(if (quiet) 0 else 6)
+            link.setPadding(Ui.u(if (quiet) 14 else 16), 0, Ui.u(if (quiet) 14 else 18), 0)
+        }
+        if (link.contentDescription != label) link.contentDescription = label
     }
 
     companion object {

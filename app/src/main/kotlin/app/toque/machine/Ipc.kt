@@ -36,8 +36,9 @@ object Ipc {
     const val SIM = 23
     const val CONFIRM_COLD = 24
     const val FORGET_BOWL = 25
+    const val STANDBY = 26
     /** Interface → service : étape de la recette guidée, pour le serveur d'état. Aucun effet sur la machine. */
-    const val RECIPE = 26
+    const val RECIPE = 27
 
     /** Clé de la langue de l'interface, jointe à chaque commande. */
     const val LANG = "lang"

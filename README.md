@@ -170,7 +170,8 @@ distributions not tested yet.
   the robot, read-only, nightly or on demand, with a "Mealie" chip in the list. Settings written in
   the steps ("5 min/100 °C/speed 1", "10 sec/speed 5", "Turbo 3 times", "dough mode 2 min") are
   suggested and must be checked before they start, like imported recipes. Only a token of the robot is
-  kept ("Toque (robot)", revocable in Mealie), never the password.
+  kept ("Toque (robot)", revocable in Mealie), never the password. The words Toque reads in the steps,
+  and the weighings it suggests ("Add 20 g olive oil"): [docs/MEALIE.en.md](docs/MEALIE.en.md).
 - **Author, ratings and reviews**: each recipe shows who published it and its rating on the site,
   and the recipe page loads the users' comments (with Monsieur Cuisine's replies).
 - **Search that works**: ignores accents, plurals and typos ("bechamle", "risoto"), in any alphabet
@@ -214,9 +215,12 @@ distributions not tested yet.
   first server that answers, so the time is right within seconds instead of staying on 01:00. Can
   be set by hand in *Settings › Language and time*. The clock only shows once it is right.
 - **Standby**, like the stock app: after a few minutes without a touch or a turn of the knob
-  (2 to 30 min, or never, in *Settings › Screen*), a dimmed black screen shows the time, and the
-  bowl temperature when it is hot. Never during a program or on the scale. The gesture that wakes
-  the screen does nothing else. During standby, the knob ring keeps its light, dims it (five
+  (2 to 30 min, or never, in *Settings › Screen › Screen standby*), a dimmed black screen shows the
+  time, and the bowl temperature when it is hot. The gesture that wakes the screen does nothing else.
+  During a long program (a yogurt lasts 8 h), the screen can dim, then go black with the step and
+  its time left; both are off by default, and a pause, the end, an alert, the lid or the scale light
+  it again. On the Connect, **deep sleep** (*Settings › Screen*) also cuts the motor base's power and the backlight while
+  nothing runs; nothing can start until the robot's screen is touched, not even from a phone. During standby, the knob ring keeps its light, dims it (five
   levels, never brighter than when on) or turns off. Its brightness when on can be set too, and, with
   the colour code switched off, its colour when on and during standby, among those its red, green and
   white LEDs can make (*Settings › Knob and sounds › Knob light*).

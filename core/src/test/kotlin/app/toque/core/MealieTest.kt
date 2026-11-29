@@ -113,6 +113,21 @@ class MealieTest {
         assertTrue(r.notes.endsWith("https://exemple.org/veloute"))
     }
 
+    /** #137 : « Ajouter 20 g d'huile » devient une pesée ; une étape avec un réglage du robot n'en a pas. */
+    @Test fun weighingSteps() {
+        val m = Json.parse("""{"id":"$B","slug":"pesto","name":"Pesto",
+            "recipeInstructions":[{"text":"Ajouter 20 g d'huile d'olive."},{"text":"Verser 50 g de parmesan et mixer 10 s/vitesse 7."},
+            {"text":"Servir."}]}""").obj()
+        val r = MealieRecipes.toRecipe(m, RobotProfiles.MC_CONNECT)!!
+        assertEquals(20, r.steps[0].weigh!!.grams)
+        assertEquals("huile d'olive", r.steps[0].weigh!!.label)
+        assertNull(r.steps[0].machine)
+        assertFalse(r.steps[0].needsReview)
+        assertNull(r.steps[1].weigh)
+        assertEquals(7, r.steps[1].machine!!.speed)
+        assertNull(r.steps[2].weigh)
+    }
+
     @Test fun olderMealieAndOddValues() {
         val m = Json.parse("""{"id":"$B","slug":"cookies","name":"  Cookies ","image":null,"recipeYield":"12 cookies",
             "totalTime":"PT1H15M","prepTime":"20 minutes","settings":{"disableAmount":true},

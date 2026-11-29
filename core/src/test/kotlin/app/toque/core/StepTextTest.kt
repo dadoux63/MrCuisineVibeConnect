@@ -4,6 +4,7 @@ import app.toque.core.machine.Accessory
 import app.toque.core.recipes.StepMachine
 import app.toque.core.recipes.StepProgram
 import app.toque.core.recipes.StepText
+import app.toque.core.recipes.Weigh
 import app.toque.core.robot.RobotProfiles
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -92,5 +93,29 @@ class StepTextTest {
         val toast = StepText.parse("Dorer 5 min en mode rissoler.")!!
         assertEquals(toast.takeIf { RobotProfiles.MC_SMART.capabilities.has(StepProgram.TOAST.feature) },
             StepText.propose("Dorer 5 min en mode rissoler.", RobotProfiles.MC_SMART))
+    }
+
+    /** #137 : « CCW » est un sens inverse, comme « counter-clockwise ». */
+    @Test fun ccwIsReverse() {
+        assertEquals(manual(600, 1, 95, reverse = true), StepText.parse("10 min/95°C/CCW/speed 1"))
+        assertEquals(manual(600, 1, 95, reverse = true), StepText.parse("10 min / 95 °C / ccw / vitesse 1"))
+    }
+
+    /** #137 : une pesée écrite dans l'étape, seulement quand il n'y a pas de doute. */
+    @Test fun weighingWrittenInAStep() {
+        assertEquals(Weigh("huile d'olive", 20), StepText.weigh("Ajouter 20 g d'huile d'olive."))
+        assertEquals(Weigh("flour", 1500), StepText.weigh("Add 1.5 kg of flour, then mix."))
+        assertEquals(Weigh("lait", 250), StepText.weigh("Versez 250 g de lait dans le bol"))
+        assertEquals(Weigh("azúcar", 80), StepText.weigh("Añadir 80 g de azúcar."))
+        // Deux quantités, une fourchette, pas de verbe, des gousses, « pour » : rien.
+        assertNull(StepText.weigh("Ajouter 200 g de farine et 100 g de sucre."))
+        assertNull(StepText.weigh("Ajouter 20-30 g de beurre."))
+        assertNull(StepText.weigh("Laisser reposer la pâte de 500 g."))
+        assertNull(StepText.weigh("Mettre 4 gousses d'ail."))
+        assertNull(StepText.weigh("Pour 500 g de pâte, compter 10 min."))
+        // Trop loin du verbe, ou dans une autre phrase.
+        assertNull(StepText.weigh("Ajouter le reste. Il faut 30 g de sel."))
+        // Plus que le bol : rien.
+        assertNull(StepText.weigh("Ajouter 5 kg de pommes de terre."))
     }
 }
