@@ -123,6 +123,8 @@ class Prefs(context: Context) {
     var autoTareSteps: Boolean by boolPref("autoTareSteps", true)
     /** Recettes : enchaîner sans appui les étapes machine qui se suivent sans geste à faire. */
     var chainSteps: Boolean by boolPref("chainSteps", true)
+    /** Pas de la durée en cuisson manuelle : code de [app.toque.core.machine.DurationSteps] (toque, original, fine). */
+    var durationSteps: String by stringPref("durationSteps", "toque")
     /** Programmes masqués de l'écran Programmes (noms de [app.toque.core.robot.Feature]), d'après #130. */
     var hiddenPrograms: Set<String> by stringSetPref("hiddenPrograms")
     var sound: Boolean by boolPref("sound", true)

@@ -3,6 +3,7 @@ package app.toque.core
 import app.toque.core.companion.LimitsWire
 import app.toque.core.companion.CompanionHub
 import app.toque.core.machine.Accessory
+import app.toque.core.machine.DurationSteps
 import app.toque.core.machine.ManualLimits
 import app.toque.core.machine.ManualSettings
 import app.toque.core.machine.ManualSettings.Companion.CARD_SPEED
@@ -33,6 +34,30 @@ class ManualSettingsTest {
         assertEquals(false, d.reverse)
         assertEquals(Accessory.BLADE, d.accessory)
         assertTrue(d.violations(22).isEmpty())
+    }
+
+    @Test fun chosenDurationSteps() {
+        // Grille du robot d'origine : 1 s jusqu'à 1 min, 10 s jusqu'à 5 min, 30 s jusqu'à 20 min, puis 1 min.
+        val o = ManualSettings(limits = ManualLimits(durationSteps = DurationSteps.ORIGINAL))
+        assertEquals(60, o.nextSeconds(59, 1))
+        assertEquals(59, o.nextSeconds(60, -1))
+        assertEquals(70, o.nextSeconds(60, 1))
+        assertEquals(290, o.nextSeconds(300, -1))
+        assertEquals(330, o.nextSeconds(300, 1))
+        assertEquals(1170, o.nextSeconds(1200, -1))
+        assertEquals(1260, o.nextSeconds(1200, 1))
+        // Le minimum reste 5 s, quelle que soit la grille.
+        assertEquals(5, o.nextSeconds(5, -1))
+        assertEquals(6, o.nextSeconds(5, 1))
+        // Fine : 1 s sous la minute, puis comme Toque.
+        val f = ManualSettings(limits = ManualLimits(durationSteps = DurationSteps.FINE))
+        assertEquals(59, f.nextSeconds(60, -1))
+        assertEquals(90, f.nextSeconds(60, 1))
+        assertEquals(660, f.nextSeconds(600, 1))
+        // Un code inconnu ou absent : la grille de Toque.
+        assertEquals(DurationSteps.TOQUE, DurationSteps.of(null))
+        assertEquals(DurationSteps.TOQUE, DurationSteps.of("x"))
+        assertEquals(DurationSteps.ORIGINAL, DurationSteps.of("original"))
     }
 
     @Test fun durationSteps() {

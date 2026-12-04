@@ -23,6 +23,8 @@ data class ManualLimits(
     val temperaturesC: List<Int> = CONNECT_TEMPERATURES,
     /** Chauffe lame à l'arrêt (vitesse 0) : seulement sur un robot qui la sait faire (Connect). */
     val heatNoStir: Boolean = true,
+    /** Pas de la durée à chaque cran de la molette ou appui sur +/− (réglage « Pas de la durée »). */
+    val durationSteps: DurationSteps = DurationSteps.TOQUE,
 ) {
     fun maxSpeed(accessory: Accessory): Int = if (accessory == Accessory.WHISK) whiskMaxSpeed else accessory.maxSpeed
 
@@ -31,6 +33,33 @@ data class ManualLimits(
         const val MIN_SECONDS = 5
         const val HIGH_SPEED_ABOVE = 6
         val CONNECT_TEMPERATURES: List<Int> = Mcc.TEMPERATURE_LEVELS.filter { it > 0 }
+    }
+}
+
+/**
+ * Grille des pas de la durée en cuisson manuelle, au choix de l'utilisateur. Chaque palier : jusqu'à
+ * `upTo` secondes, un pas de `step` secondes ; au-delà du dernier palier, [last]. La durée minimale
+ * reste [ManualLimits.minSeconds] (5 s) quelle que soit la grille.
+ */
+enum class DurationSteps(val code: String, private val tiers: List<Pair<Int, Int>>, private val last: Int) {
+    /** Celle de Toque : 5 s sous la minute, 30 s jusqu'à 10 min, puis 1 min. */
+    TOQUE("toque", listOf(60 to 5, 600 to 30), 60),
+    /** Celle du mode d'emploi du Monsieur Cuisine Connect (§ 10.5) : 1 s, 10 s jusqu'à 5 min, 30 s jusqu'à 20 min, puis 1 min. */
+    ORIGINAL("original", listOf(60 to 1, 300 to 10, 1200 to 30), 60),
+    /** Fine : 1 s sous la minute, puis la grille de Toque. */
+    FINE("fine", listOf(60 to 1, 600 to 30), 60);
+
+    /** Le pas pour aller de [s] dans le sens [dir] (+1 / −1) : un palier finit à sa borne en montant, y commence en descendant. */
+    fun step(s: Int, dir: Int): Int {
+        for ((upTo, step) in tiers) if (dir > 0 && s < upTo || dir < 0 && s <= upTo) return step
+        return last
+    }
+
+    /** La durée suivante (+1) ou précédente (−1), sans bornes. */
+    fun next(s: Int, dir: Int): Int = s + dir * step(s, dir)
+
+    companion object {
+        fun of(code: String?): DurationSteps = entries.firstOrNull { it.code == code } ?: TOQUE
     }
 }
 
@@ -59,15 +88,9 @@ data class ManualSettings(
     /** Durée maximale (s) à cette vitesse. */
     val maxSeconds: Int get() = if (speed > limits.highSpeedAbove) limits.maxSecondsHighSpeed else limits.maxSeconds
 
-    /** Durée suivante (+1) ou précédente (−1) : 5 s sous la minute, 30 s sous 10 min, puis 1 min. */
-    fun nextSeconds(s: Int, dir: Int): Int {
-        val step = when {
-            dir > 0 && s < 60 || dir < 0 && s <= 60 -> 5
-            dir > 0 && s < 600 || dir < 0 && s <= 600 -> 30
-            else -> 60
-        }
-        return (s + dir * step).coerceIn(limits.minSeconds, maxSeconds)
-    }
+    /** Durée suivante (+1) ou précédente (−1), sur la grille choisie ([ManualLimits.durationSteps]) ; par défaut 5 s sous la minute, 30 s sous 10 min, puis 1 min. */
+    fun nextSeconds(s: Int, dir: Int): Int =
+        limits.durationSteps.next(s, dir).coerceIn(limits.minSeconds, maxSeconds)
 
     /** Un cran de plus ([dir] = 1) ou de moins (−1) sur la carte [card] : 0 durée, 1 température, 2 vitesse. */
     fun change(card: Int, dir: Int): Edit {

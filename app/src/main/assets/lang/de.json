@@ -1067,5 +1067,10 @@
   "Cet écran ne s'ouvre pas depuis Toque.": "Dieser Bildschirm lässt sich nicht aus Toque öffnen.",
   "Extinction totale": "Tiefschlaf",
   "Au repos, la mise en veille éteint aussi la base moteur et tout l'écran. Un appui sur l'écran ou la molette réveille tout ; rien ne peut démarrer avant, pas même depuis un téléphone.": "Im Ruhezustand schaltet der Standby auch den Motorsockel und den ganzen Bildschirm aus. Eine Berührung des Bildschirms oder des Drehknopfs weckt alles auf; vorher kann nichts starten, auch nicht vom Handy aus.",
-  "Base en veille : touchez l'écran du robot pour la réveiller": "Sockel im Standby: Berühren Sie den Bildschirm des Roboters, um ihn zu wecken"
+  "Base en veille : touchez l'écran du robot pour la réveiller": "Sockel im Standby: Berühren Sie den Bildschirm des Roboters, um ihn zu wecken",
+  "Pas de la durée": "Zeitschritt",
+  "Toque : 5 s, 30 s, 1 min": "Toque: 5 s, 30 s, 1 min",
+  "D'origine : 1 s, 10 s, 30 s, 1 min": "Original: 1 s, 10 s, 30 s, 1 min",
+  "Fin : 1 s, 30 s, 1 min": "Fein: 1 s, 30 s, 1 min",
+  "Toque : 5 s jusqu'à 1 min, 30 s jusqu'à 10 min, puis 1 min. D'origine, comme le robot d'usine : 1 s jusqu'à 1 min, 10 s jusqu'à 5 min, 30 s jusqu'à 20 min, puis 1 min. Fin : 1 s jusqu'à 1 min, puis comme Toque. Durée minimale : 5 s.": "Toque: 5 s bis 1 min, 30 s bis 10 min, danach 1 min. Original, wie das Gerät ab Werk: 1 s bis 1 min, 10 s bis 5 min, 30 s bis 20 min, danach 1 min. Fein: 1 s bis 1 min, danach wie Toque. Mindestzeit: 5 s."
 }

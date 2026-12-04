@@ -1067,5 +1067,10 @@
   "Cet écran ne s'ouvre pas depuis Toque.": "Aquesta pantalla no s'obre des de Toque.",
   "Extinction totale": "Repòs profund",
   "Au repos, la mise en veille éteint aussi la base moteur et tout l'écran. Un appui sur l'écran ou la molette réveille tout ; rien ne peut démarrer avant, pas même depuis un téléphone.": "En repòs, la suspensió també apaga la base del motor i tota la pantalla. Un toc a la pantalla o al comandament ho desperta tot; abans no es pot engegar res, ni tan sols des d'un telèfon.",
-  "Base en veille : touchez l'écran du robot pour la réveiller": "Base en repòs: toca la pantalla del robot per despertar-la"
+  "Base en veille : touchez l'écran du robot pour la réveiller": "Base en repòs: toca la pantalla del robot per despertar-la",
+  "Pas de la durée": "Pas del temps",
+  "Toque : 5 s, 30 s, 1 min": "Toque: 5 s, 30 s, 1 min",
+  "D'origine : 1 s, 10 s, 30 s, 1 min": "Original: 1 s, 10 s, 30 s, 1 min",
+  "Fin : 1 s, 30 s, 1 min": "Fi: 1 s, 30 s, 1 min",
+  "Toque : 5 s jusqu'à 1 min, 30 s jusqu'à 10 min, puis 1 min. D'origine, comme le robot d'usine : 1 s jusqu'à 1 min, 10 s jusqu'à 5 min, 30 s jusqu'à 20 min, puis 1 min. Fin : 1 s jusqu'à 1 min, puis comme Toque. Durée minimale : 5 s.": "Toque: 5 s fins a 1 min, 30 s fins a 10 min, després 1 min. Original, com el robot de fàbrica: 1 s fins a 1 min, 10 s fins a 5 min, 30 s fins a 20 min, després 1 min. Fi: 1 s fins a 1 min, després com Toque. Temps mínim: 5 s."
 }

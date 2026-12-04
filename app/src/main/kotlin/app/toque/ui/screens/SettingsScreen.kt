@@ -314,6 +314,16 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         line(p)
         // Les touches que la molette envoie : à côté de ses autres réglages (c'était dans « Avancé »).
         p.addView(link(tr("Bouton rotatif")) { a.push(KnobScreen(a)) })
+        line(p)
+        // Pas de la durée en cuisson manuelle, à chaque cran de la molette ou appui sur + / −.
+        val durationSteps = listOf(
+            "toque" to tr("Toque : 5 s, 30 s, 1 min"),
+            "original" to tr("D'origine : 1 s, 10 s, 30 s, 1 min"),
+            "fine" to tr("Fin : 1 s, 30 s, 1 min"),
+        )
+        p.addView(choice(tr("Pas de la durée"), dropdown(durationSteps, a.prefs.durationSteps) { a.prefs.durationSteps = it }), Ui.lp(t = 8))
+        p.addView(hint(tr("Toque : 5 s jusqu'à 1 min, 30 s jusqu'à 10 min, puis 1 min. D'origine, comme le robot d'usine : 1 s jusqu'à 1 min, 10 s jusqu'à 5 min, 30 s jusqu'à 20 min, puis 1 min. Fin : 1 s jusqu'à 1 min, puis comme Toque. Durée minimale : 5 s.")),
+            Ui.lp(t = 4, b = 8))
 
         group(p, tr("Sons"))
         p.addView(toggle(tr("Activer les sons"), a.prefs.sound) { a.prefs.sound = it }, Ui.lp(t = 8, b = 8))

@@ -1067,5 +1067,10 @@
   "Cet écran ne s'ouvre pas depuis Toque.": "Цей екран не відкривається з Toque.",
   "Extinction totale": "Глибокий сон (повне вимкнення)",
   "Au repos, la mise en veille éteint aussi la base moteur et tout l'écran. Un appui sur l'écran ou la molette réveille tout ; rien ne peut démarrer avant, pas même depuis un téléphone.": "У стані спокою режим сну також вимикає моторну базу й увесь екран. Дотик до екрана або коліщатка будить усе; до того нічого не запуститься, навіть з телефона.",
-  "Base en veille : touchez l'écran du robot pour la réveiller": "База в режимі сну: торкніться екрана робота, щоб її розбудити"
+  "Base en veille : touchez l'écran du robot pour la réveiller": "База в режимі сну: торкніться екрана робота, щоб її розбудити",
+  "Pas de la durée": "Крок часу",
+  "Toque : 5 s, 30 s, 1 min": "Toque: 5 с, 30 с, 1 хв",
+  "D'origine : 1 s, 10 s, 30 s, 1 min": "Заводський: 1 с, 10 с, 30 с, 1 хв",
+  "Fin : 1 s, 30 s, 1 min": "Точний: 1 с, 30 с, 1 хв",
+  "Toque : 5 s jusqu'à 1 min, 30 s jusqu'à 10 min, puis 1 min. D'origine, comme le robot d'usine : 1 s jusqu'à 1 min, 10 s jusqu'à 5 min, 30 s jusqu'à 20 min, puis 1 min. Fin : 1 s jusqu'à 1 min, puis comme Toque. Durée minimale : 5 s.": "Toque: 5 с до 1 хв, 30 с до 10 хв, далі 1 хв. Заводський, як у пристрої з заводу: 1 с до 1 хв, 10 с до 5 хв, 30 с до 20 хв, далі 1 хв. Точний: 1 с до 1 хв, далі як Toque. Мінімальний час: 5 с."
 }

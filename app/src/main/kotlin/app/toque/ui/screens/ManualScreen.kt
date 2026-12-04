@@ -9,6 +9,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import app.toque.core.i18n.tr
 import app.toque.core.machine.Accessory
+import app.toque.core.machine.DurationSteps
 import app.toque.core.machine.JobKind
 import app.toque.core.machine.JobState
 import app.toque.core.machine.Limits
@@ -47,7 +48,8 @@ class ManualScreen(
     private val caps = RobotProfiles.active.capabilities
     // Le même départ que l'éditeur d'étape du téléphone (StepSettings.manualStart) : température de la
     // table juste en dessous, vitesse 0 seulement avec une température et si le robot le permet.
-    private val manualLimits = ManualLimits(temperaturesC = caps.temperaturesC, heatNoStir = caps.has(Feature.HEAT_NO_STIR))
+    private val manualLimits = ManualLimits(temperaturesC = caps.temperaturesC, heatNoStir = caps.has(Feature.HEAT_NO_STIR),
+        durationSteps = DurationSteps.of(a.prefs.durationSteps))
     /** Pendant un yaourt suivi ici : sa durée maximale (12 h), sinon toucher un réglage le ramènerait à 99 min. */
     private val fermentLimits = manualLimits.copy(maxSeconds = (Limits.MAX_MS_FERMENT / 1000).toInt())
     private var set = app.toque.core.recipes.StepSettings.manualStart(preset, manualLimits)
