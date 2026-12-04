@@ -381,6 +381,8 @@ class MachineBar(private val a: MainActivity) : FrameLayout(a) {
     private val speedChip = Ui.chip(a, "", Icon.Kind.SPEED, Ui.TEXT)
     private val tempChip = Ui.chip(a, "", Icon.Kind.THERMO, Ui.TEXT)
     private val dirChip = Ui.chip(a, tr("Inverse"), Icon.Kind.REVERSE, Ui.COOL)
+    /** Vapeur : « Ignorer » le préchauffage, à la place des pastilles tant qu'il dure. */
+    private val skipBtn: LinearLayout
     private val pauseBtn: LinearLayout
     private val stopBtn: LinearLayout
     private val okBtn: LinearLayout
@@ -420,6 +422,9 @@ class MachineBar(private val a: MainActivity) : FrameLayout(a) {
         chips.addView(tempChip, Ui.lp(Ui.WRAP, Ui.WRAP, r = 8))
         chips.addView(dirChip, Ui.lp(Ui.WRAP, Ui.WRAP, r = 8))
         jobRow.addView(chips)
+        skipBtn = Ui.button(a, tr("Ignorer"), Ui.Style.SECONDARY, height = BUTTON) { a.machine.skipPreheat { a.refusal(it) } }
+        skipBtn.visibility = View.GONE
+        jobRow.addView(skipBtn, Ui.lp(Ui.WRAP, Ui.WRAP))
         pauseBtn = Ui.button(a, "", Ui.Style.SECONDARY, Icon.Kind.PAUSE, height = BUTTON) { onPause() }
         stopBtn = Ui.button(a, "", Ui.Style.DANGER, Icon.Kind.STOP, height = BUTTON) {
             a.machine.stop()
@@ -487,7 +492,14 @@ class MachineBar(private val a: MainActivity) : FrameLayout(a) {
         Ui.setText(label, s.jobLabel)
         Ui.setText(state, when (st) {
             JobState.STARTING -> if (s.elapsedMs == 0L) tr("Démarrage…") else tr("Reprise…")
-            JobState.RUNNING -> if (s.waitingStop) tr("Changement de sens…") else if (s.phaseCount > 1) tr("En cours · phase %d/%d", s.phaseIndex + 1, s.phaseCount) else tr("En cours")
+            JobState.RUNNING -> when {
+                s.waitingStop -> tr("Changement de sens…")
+                // Vapeur : la durée affichée attend que l'eau soit chaude ; la température du bol dit où on en est.
+                s.preheating -> tr("Préchauffage · %s", s.bowlTempText(app.toque.core.robot.RobotProfiles.active.capabilities))
+                // Le préchauffage de la vapeur n'est pas une phase à compter.
+                s.phaseCount > 1 && s.jobKind != "STEAM" -> tr("En cours · phase %d/%d", s.phaseIndex + 1, s.phaseCount)
+                else -> tr("En cours")
+            }
             JobState.STOPPING -> tr("Arrêt du moteur…")
             JobState.PAUSED -> when (s.pauseReason) {
                 "LID" -> tr("Pause : couvercle ouvert")
@@ -521,6 +533,10 @@ class MachineBar(private val a: MainActivity) : FrameLayout(a) {
         if (dirChip.visibility != dirVis) dirChip.visibility = dirVis
         val ended = st == JobState.FINISHED || st == JobState.ABORTED
         setButtons(running = st != JobState.PAUSED, ended = ended, turbo = false)
+        // Préchauffage de la vapeur : « Ignorer » remplace les pastilles (le libellé dit déjà « Vapeur »).
+        val skip = s.preheating && st == JobState.RUNNING
+        if (skip) chips.visibility = View.GONE
+        skipBtn.visibility = if (skip) View.VISIBLE else View.GONE
     }
 
     /** Décompte du Turbo : les secondes entières qui restent (3, 2, 1) et la barre, pleine au départ, qui se vide. */
@@ -553,6 +569,7 @@ class MachineBar(private val a: MainActivity) : FrameLayout(a) {
         okBtn.visibility = if (ended) View.VISIBLE else View.GONE
         (pauseBtn.getChildAt(0) as Icon).set(if (running) Icon.Kind.PAUSE else Icon.Kind.PLAY)
         chips.visibility = if (turbo) View.GONE else View.VISIBLE
+        if (turbo) skipBtn.visibility = View.GONE
     }
 
     companion object {

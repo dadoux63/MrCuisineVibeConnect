@@ -534,6 +534,15 @@ class MachineController(
         return Verdict.OK
     }
 
+    /** Vapeur : ignorer le préchauffage en cours (« Ignorer » de l'appli d'origine) ; la durée choisie commence. */
+    fun skipPreheat(): Verdict {
+        val j = job ?: return Verdict.refuse("idle", tr("Aucun programme"))
+        if (j.state != JobState.RUNNING || j.waitingStop != null || !j.phase.preheat)
+            return Verdict.refuse("state", tr("Pas de préchauffage en cours"))
+        advancePhase(j, clock.nowMs())
+        return Verdict.OK
+    }
+
     /** Arrêt demandé par l'utilisateur. Toujours accepté. */
     fun stop(): Verdict {
         turboStartedAt = null
@@ -734,7 +743,8 @@ class MachineController(
                     raiseFault(FaultCode.STOP_TIMEOUT, tr("Le moteur ne s'arrête pas entre deux phases"))
                     return
                 }
-                if ((ws == null && !prolonge) || !j.spec.capturedSteps) j.totalElapsed += dt
+                // Préchauffage (Vapeur) : la durée choisie ne se décompte pas encore.
+                if (!j.phase.preheat && ((ws == null && !prolonge) || !j.spec.capturedSteps)) j.totalElapsed += dt
                 if (ws != null) {
                     if (barrierMet(ws, now)) {
                         j.waitingStop = null
@@ -751,7 +761,8 @@ class MachineController(
                     j.barrier = Barrier(seq, now)
                     return
                 }
-                if (ws == null && (j.phaseElapsed >= j.phase.durationMs || temperatureReached(j, now))) advancePhase(j, now)
+                if (ws == null && (j.phaseElapsed >= j.phase.durationMs || temperatureReached(j, now) || preheated(j, now)))
+                    advancePhase(j, now)
             }
             JobState.STOPPING -> {
                 val b = j.barrier ?: Barrier(seq, now).also { j.barrier = it }
@@ -812,6 +823,17 @@ class MachineController(
         val t = latest ?: return false
         val level = p.setting.program?.level ?: return false
         return seq > j.phaseSeq && fresh(now) && t.aboveTargetTemperature && t.targetTemperatureLevel == level
+    }
+
+    /**
+     * Préchauffage du programme Vapeur : la base mesure au moins [Limits.STEAM_READY_C] dans le bol, dans un
+     * échantillon reçu après le début de la phase. Jamais sur une base qui ne mesure pas toujours la
+     * température : la phase dure alors [Phase.durationMs].
+     */
+    private fun preheated(j: ActiveJob, now: Long): Boolean {
+        if (!j.phase.preheat || !codec.temperatureReliable) return false
+        val t = latest ?: return false
+        return seq > j.phaseSeq && fresh(now) && t.actualTemperature >= Limits.STEAM_READY_C
     }
 
     /**
@@ -988,6 +1010,7 @@ class MachineController(
             accessory = j?.spec?.accessory?.name ?: Accessory.BLADE.name,
             hotBlendConfirmed = j?.spec?.hotBlendConfirmed ?: false,
             jobFerment = j?.spec?.ferment ?: false,
+            preheating = j != null && !j.ended && j.phase.preheat,
             turboActive = turboStartedAt != null,
             turboRemainingMs = turboStartedAt?.let { (Limits.MAX_MS_TURBO_PRESS - (now - it)).coerceIn(0, Limits.MAX_MS_TURBO_PRESS) } ?: 0,
             wireOperation = lastWire.operation.name,

@@ -249,7 +249,7 @@ class MachineService : Service() {
             a.waitingStop == b.waitingStop && a.jobSpeed == b.jobSpeed && a.jobTempLevel == b.jobTempLevel &&
             a.jobTempC == b.jobTempC && a.jobProgram == b.jobProgram && a.jobReverse == b.jobReverse &&
             a.accessory == b.accessory && a.hotBlendConfirmed == b.hotBlendConfirmed &&
-            a.jobFerment == b.jobFerment && a.turboActive == b.turboActive &&
+            a.jobFerment == b.jobFerment && a.preheating == b.preheating && a.turboActive == b.turboActive &&
             a.wireOperation == b.wireOperation && a.wireSpeed == b.wireSpeed &&
             a.wireTempLevel == b.wireTempLevel && a.invalidFrames == b.invalidFrames
 
@@ -342,6 +342,7 @@ class MachineService : Service() {
                 l.post { c -> reply(to, id, c.resume(hot)) }
             }
             Ipc.STOP -> l.post { c -> reply(to, id, c.stop()) }
+            Ipc.SKIP_PREHEAT -> l.post { c -> reply(to, id, c.skipPreheat()) }
             Ipc.CLEAR -> l.post { c -> c.clearFinished(); reply(to, id, Verdict.OK) }
             Ipc.ADJUST -> {
                 val speed = if (data.containsKey("speed")) data.getInt("speed") else null

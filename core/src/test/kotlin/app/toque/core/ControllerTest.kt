@@ -491,6 +491,113 @@ class ControllerTest {
         assertEquals(0, b.snap.rpm)
     }
 
+    @Test fun steamPreheatsThenCountsTheChosenTime() {
+        val b = Bench().ready()
+        assertTrue(b.c.startJob(Programs.steam(60_000, preheat = true)).ok)
+        // Eau froide (22 °C, +0,8 °C/s sur la base simulée) : préchauffage, la durée choisie ne bouge pas.
+        b.step(30_000)
+        assertEquals(JobState.RUNNING.name, b.snap.jobState)
+        assertTrue(b.snap.preheating)
+        assertEquals(60_000L, b.snap.remainingMs)
+        assertEquals(0L, b.snap.elapsedMs)
+        assertEquals(60_000L, b.snap.totalMs)
+        // 95 °C mesurés après ~92 s : le décompte commence.
+        b.step(70_000)
+        assertFalse(b.snap.preheating)
+        assertTrue("température : ${b.snap.actualTempC}", b.snap.actualTempC >= Limits.STEAM_READY_C)
+        assertTrue("reste : ${b.snap.remainingMs}", b.snap.remainingMs in 50_000L..59_000L)
+        assertTrue(b.events.any { it.type == EventType.PHASE_CHANGED })
+        b.step(65_000)
+        assertEquals(JobState.FINISHED.name, b.snap.jobState)
+        // Vapeur d'un bout à l'autre, lame immobile, 120 °C : ~92 s de préchauffage puis 60 s.
+        val steam = b.tx.filter { it[1] == Operation.STEAM.wire }
+        assertTrue(steam.all { it[2] == 0 && it[3] == 17 })
+        assertTrue("trames vapeur : ${steam.size}", steam.size in 1_480..1_560)
+    }
+
+    @Test fun steamPreheatEndsAtItsMaximumWhenTheBowlStaysCold() {
+        val b = Bench().ready()
+        // Préchauffage borné à 20 s : la base simulée n'est alors qu'à ~38 °C.
+        val s = Programs.steam(30_000).phases[0].setting
+        val spec = Programs.steam(30_000).copy(phases = listOf(Phase(s, 20_000, preheat = true), Phase(s, 30_000)))
+        assertTrue(b.c.startJob(spec).ok)
+        b.step(19_000)
+        assertTrue(b.snap.preheating)
+        assertEquals(30_000L, b.snap.remainingMs)
+        b.step(3_000)
+        assertFalse(b.snap.preheating)
+        assertTrue(b.snap.actualTempC < Limits.STEAM_READY_C)
+        b.step(35_000)
+        assertEquals(JobState.FINISHED.name, b.snap.jobState)
+    }
+
+    @Test fun steamPreheatCanBeSkippedAndIsShortWhenTheWaterIsHot() {
+        val b = Bench().ready()
+        assertFalse(b.c.skipPreheat().ok)
+        assertTrue(b.c.startJob(Programs.steam(60_000, preheat = true)).ok)
+        b.step(5_000)
+        assertTrue(b.snap.preheating)
+        assertTrue(b.c.skipPreheat().ok)
+        assertFalse(b.snap.preheating)
+        assertFalse("rien à ignorer une seconde fois", b.c.skipPreheat().ok)
+        b.step(10_000)
+        assertTrue("reste : ${b.snap.remainingMs}", b.snap.remainingMs in 49_000L..51_000L)
+        // Le bol finit de chauffer (120 °C visés) ; arrêt, puis nouveau départ sur de l'eau déjà chaude.
+        b.step(45_000)
+        b.step(10_000)
+        assertEquals(JobState.FINISHED.name, b.snap.jobState)
+        assertTrue(b.c.startJob(Programs.manual(0, 17, Direction.CLOCKWISE, 90_000)).ok)
+        b.step(95_000)
+        b.c.clearFinished()
+        assertTrue("température : ${b.snap.actualTempC}", b.snap.actualTempC >= Limits.STEAM_READY_C)
+        assertTrue(b.c.startJob(Programs.steam(60_000, preheat = true)).ok)
+        b.step(2_000)
+        assertEquals(JobState.RUNNING.name, b.snap.jobState)
+        assertFalse("eau déjà chaude : pas d'attente", b.snap.preheating)
+    }
+
+    @Test fun steamPreheatSurvivesAPause() {
+        val b = Bench().ready()
+        assertTrue(b.c.startJob(Programs.steam(60_000, preheat = true)).ok)
+        b.step(10_000)
+        assertTrue(b.c.pause().ok)
+        b.step(5_000)
+        assertEquals(JobState.PAUSED.name, b.snap.jobState)
+        assertFalse("pas d'« Ignorer » en pause", b.c.skipPreheat().ok)
+        assertTrue(b.c.resume().ok)
+        b.step(2_000)
+        assertEquals(JobState.RUNNING.name, b.snap.jobState)
+        assertTrue(b.snap.preheating)
+        assertEquals(60_000L, b.snap.remainingMs)
+    }
+
+    @Test fun steamPreheatPolicy() {
+        // Sans préchauffage (recettes, Smart) : une seule phase, comme avant.
+        assertEquals(1, Programs.steam().phases.size)
+        assertFalse(Programs.steam().phases[0].preheat)
+        val pre = Programs.steam(60 * 60_000L, preheat = true)
+        assertEquals(listOf(true, false), pre.phases.map { it.preheat })
+        assertEquals(60 * 60_000L, pre.totalMs)
+        assertTrue(SafetyPolicy.checkJob(pre, null).isEmpty())
+        // Le préchauffage compte dans la durée maximale (99 min) : 95 min + 10 min sont refusées.
+        assertTrue(SafetyPolicy.checkJob(Programs.steam(95 * 60_000L, preheat = true), null).any { it.code == "too_long" })
+        assertTrue(SafetyPolicy.checkJob(Programs.steam(95 * 60_000L), null).isEmpty())
+        val s = pre.phases[0].setting
+        fun refused(spec: JobSpec) = SafetyPolicy.checkJob(spec, null).any { it.code == "program" }
+        // Jamais en dernière phase, ni plus long que le maximum, ni en boucle, ni hors Vapeur.
+        assertTrue(refused(pre.copy(phases = listOf(Phase(s, 60_000, preheat = true)))))
+        assertTrue(refused(pre.copy(phases = listOf(Phase(s, Limits.MAX_MS_STEAM_PREHEAT + 1, preheat = true), Phase(s, 60_000)))))
+        assertTrue(refused(pre.copy(cyclic = true)))
+        val m = Programs.manual(1, 13, Direction.CLOCKWISE, 60_000)
+        assertTrue(refused(m.copy(phases = listOf(m.phases[0].copy(preheat = true), m.phases[0]))))
+        // Smart : sa trame d'origine, une seule phase de la durée choisie.
+        val smart = Programs.forSmart(Programs.steam(60_000, preheat = true))
+        assertEquals(1, smart.phases.size)
+        assertFalse(smart.phases[0].preheat)
+        assertEquals(60_000L, smart.phases[0].durationMs)
+        assertEquals(60_000L, smart.totalMs)
+    }
+
     @Test fun yogurtHeatsGentlyWithoutStirringForHours() {
         // Yaourt : chauffe sans mélange (opération vapeur, vitesse 0) à 37 °C, 6 à 12 h.
         val h = 3600_000L

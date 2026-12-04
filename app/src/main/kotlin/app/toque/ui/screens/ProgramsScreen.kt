@@ -49,11 +49,17 @@ class ProgramsScreen(a: MainActivity, openOnCleaning: Boolean = false) : Screen(
         Prog(f, icon, f.label, text, default, p.minS, p.maxS, step,
             celsius = if (p.minCelsius < p.maxCelsius) p.celsius else 0, minC = p.minCelsius, maxC = p.maxCelsius, make = make)
 
+    private val steamPreheats = RobotProfiles.active.capabilities.measuresTemperature
+
     private val all = listOf(
         Prog(Feature.KNEAD, Icon.Kind.KNEAD, JobKind.KNEAD.label, tr("Pâtes à pain, pizza, brioche. Alterne sens inverse et normal à vitesse 4."),
             45, 30, 120, 5) { ms, _ -> Programs.knead(ms) },
-        Prog(Feature.STEAM, Icon.Kind.STEAM, JobKind.STEAM.label, tr("Mettez au moins 500 g d'eau dans le bol. 120 °C, la lame reste immobile."),
-            1200, 300, 3600, 60) { ms, _ -> Programs.steam(ms) },
+        // Comme l'appli d'origine du Connect : préchauffage d'abord, la durée ne se décompte qu'une fois l'eau
+        // chaude. Seulement si la base mesure la température du bol (le Smart garde sa trame d'origine).
+        Prog(Feature.STEAM, Icon.Kind.STEAM, JobKind.STEAM.label,
+            if (steamPreheats) tr("Mettez au moins 500 g d'eau dans le bol. 120 °C, la lame reste immobile. La durée démarre quand l'eau est chaude.")
+            else tr("Mettez au moins 500 g d'eau dans le bol. 120 °C, la lame reste immobile."),
+            1200, 300, 3600, 60) { ms, _ -> Programs.steam(ms, preheat = steamPreheats) },
         Prog(Feature.TOAST, Icon.Kind.FLAME, JobKind.TOAST.label, tr("Dorer oignons, lardons, viandes à 130 °C, avec un brassage doux en sens inverse."),
             420, 180, 840, 30) { ms, _ -> Programs.toast(ms) },
         Prog(Feature.YOGURT, Icon.Kind.TIMER, Feature.YOGURT.label,

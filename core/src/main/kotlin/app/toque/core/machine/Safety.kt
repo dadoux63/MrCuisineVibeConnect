@@ -89,6 +89,13 @@ data class Phase(
      * d'état), au plus après [durationMs] (préchauffe du nettoyage long).
      */
     val untilTemperature: Boolean = false,
+    /**
+     * Préchauffage du programme Vapeur, comme dans l'appli d'origine du Connect : la phase finit dès que la
+     * base mesure [Limits.STEAM_READY_C] dans le bol, au plus après [durationMs], ou quand la personne
+     * l'ignore ([MachineController.skipPreheat]). Son temps ne compte pas dans [JobSpec.totalMs] : le
+     * décompte de la durée choisie ne commence qu'à la phase suivante.
+     */
+    val preheat: Boolean = false,
 )
 
 /**
@@ -154,6 +161,14 @@ object Limits {
     const val MAX_MS_FERMENT = 12 * 3600_000L
     /** Fermentation : 45 °C au plus. Même si la base gardait la chauffe sans Toque, elle reste tiède. */
     const val MAX_C_FERMENT = 45
+    /**
+     * Vapeur : température mesurée dans le bol à partir de laquelle le préchauffage est fini et la durée
+     * choisie commence. L'eau ne dépasse pas 100 °C, même avec une consigne à 120 °C ; le palier juste en
+     * dessous compte déjà, parce que certaines bases ne mesurent que par paliers (95, 100… : voir #100).
+     */
+    const val STEAM_READY_C = 95
+    /** Vapeur : durée maximale du préchauffage (les 10 min de chauffe du Monsieur Cuisine édition plus). */
+    const val MAX_MS_STEAM_PREHEAT = 10 * 60_000L
 }
 
 /**
@@ -311,13 +326,19 @@ object SafetyPolicy {
             v += Violation("program", tr("Programme incohérent"))
         if (spec.phases.any { it.untilTemperature && it.setting.program?.nettoyage != true })
             v += Violation("program", tr("Programme incohérent"))
+        // Préchauffage : seulement en Vapeur, borné, jamais en boucle ni en dernière phase (la durée choisie le suit).
+        val preheatMs = spec.phases.filter { it.preheat }.sumOf { it.durationMs }
+        if (preheatMs > 0 && (spec.kind != JobKind.STEAM || spec.cyclic || spec.phases.last().preheat ||
+                preheatMs > Limits.MAX_MS_STEAM_PREHEAT || spec.phases.any { it.preheat && it.untilTemperature }))
+            v += Violation("program", tr("Programme incohérent"))
         if (spec.totalMs < Limits.MIN_MS) v += Violation("too_short", tr("Durée trop courte"))
         // Fermentation : longue, donc seulement lame à l'arrêt et chauffe douce, d'un bout à l'autre.
         if (spec.ferment && (spec.kind != JobKind.MANUAL || spec.phases.size != 1 || spec.phases.any {
                 it.setting.speed != 0 || !it.setting.heated || it.setting.temperatureC > Limits.MAX_C_FERMENT }))
             v += Violation("ferment", tr("Fermentation : lame à l'arrêt, %d °C maximum", Limits.MAX_C_FERMENT))
         val max = maxDurationMs(spec)
-        if (spec.totalMs > max) v += Violation("too_long", tr("Durée maximale : %s", formatDuration(max)))
+        // Le préchauffage chauffe aussi : il compte dans la durée maximale, pas dans la durée choisie.
+        if (spec.totalMs + preheatMs > max) v += Violation("too_long", tr("Durée maximale : %s", formatDuration(max - preheatMs)))
         for (p in spec.phases) {
             if (p.durationMs <= 0) v += Violation("phase_duration", tr("Phase de durée nulle"))
             for (x in checkSetting(p.setting, spec.kind, spec.accessory, actualTemperatureC, spec.hotBlendConfirmed))
@@ -405,14 +426,21 @@ object Programs {
     /**
      * Vapeur à 120 °C. Vitesse 0 : la lame ne tourne pas (l'appli d'origine la faisait parfois
      * tourner en vapeur, ce que beaucoup d'utilisateurs signalent).
+     * [preheat] : comme l'appli d'origine, un préchauffage d'abord ; [durationMs] ne se décompte qu'une fois
+     * l'eau chaude ([Limits.STEAM_READY_C]), au plus après [Limits.MAX_MS_STEAM_PREHEAT]. Pour une base qui
+     * mesure la température du bol (pas le Smart, qui garde sa trame d'origine : [forSmart]).
      */
-    fun steam(durationMs: Long = 20 * 60_000L) = JobSpec(
-        kind = JobKind.STEAM,
-        label = JobKind.STEAM.label,
-        phases = listOf(Phase(Setting(Operation.STEAM, 0, 17, CW), durationMs)),
-        totalMs = durationMs,
-        cyclic = false,
-    )
+    fun steam(durationMs: Long = 20 * 60_000L, preheat: Boolean = false): JobSpec {
+        val setting = Setting(Operation.STEAM, 0, 17, CW)
+        val cook = Phase(setting, durationMs)
+        return JobSpec(
+            kind = JobKind.STEAM,
+            label = JobKind.STEAM.label,
+            phases = if (preheat) listOf(Phase(setting, Limits.MAX_MS_STEAM_PREHEAT, preheat = true), cook) else listOf(cook),
+            totalMs = durationMs,
+            cyclic = false,
+        )
+    }
 
     /** Rissoler : 5 s vitesse 1 / 30 s pause, sens inverse, 130 °C. 7 min par défaut, 14 min max. */
     fun toast(durationMs: Long = 420_000L) = JobSpec(
