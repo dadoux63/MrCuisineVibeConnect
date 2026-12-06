@@ -1106,8 +1106,6 @@
   "Préchauffer avant la cuisson vapeur (jusqu'à l'ébullition, 10 min au plus)": "Нагрівати перед приготуванням на пару (до кипіння, щонайбільше 10 хв)",
   "Comme l'appli d'origine, le temps de cuisson vapeur ne commence qu'une fois l'eau à ébullition : les durées des recettes sont écrites pour cela. Le préchauffage peut être passé pendant qu'il chauffe.": "Як і в штатному застосунку, час приготування на пару починається лише після закипання води: тривалість у рецептах розрахована саме на це. Нагрівання можна пропустити, поки воно триває.",
   "Le robot est occupé ou une recette attend déjà": "Робот зайнятий або рецепт уже чекає",
-  "Mode clair": "Світлий режим",
-  "Mode sombre": "Темний режим",
   "Balance sur toutes les étapes des recettes": "Ваги на всіх кроках рецептів",
   "Poids et Tare restent à portée sur les étapes sans pesée (« Ajoutez 600 ml d'eau… »). Masqués pendant un programme.": "Вага й тара доступні на кроках без зважування («Додайте 600 мл води…»). Приховані під час програми.",
   "Durée minimale : %s": "Мінімальна тривалість: %s",
