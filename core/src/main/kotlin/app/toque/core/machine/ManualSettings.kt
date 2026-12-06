@@ -154,6 +154,18 @@ data class ManualSettings(
         return copy(tempLevel = limits.maxTempLevelNoStir, smartLevel = null)
     }
 
+    /**
+     * Durée tapée au pavé : ramenée dans les bornes de l'écran ([ManualLimits.minSeconds], [maxSeconds] à
+     * cette vitesse), avec le message qui le dit. Hors de la grille des pas : la valeur est prise telle quelle.
+     */
+    fun withSeconds(s: Int): Edit = when {
+        s < limits.minSeconds -> Edit(copy(seconds = limits.minSeconds),
+            listOf(tr("Durée minimale : %s", SafetyPolicy.formatDuration(limits.minSeconds * 1000L))))
+        s > maxSeconds -> Edit(copy(seconds = maxSeconds),
+            listOf(tr("Durée maximale : %s", SafetyPolicy.formatDuration(maxSeconds * 1000L))))
+        else -> Edit(copy(seconds = s))
+    }
+
     /** Sens de rotation ; null : sans mélange, pas de sens (rien ne change). */
     fun withReverse(r: Boolean): Edit? {
         if (speed == 0) return null

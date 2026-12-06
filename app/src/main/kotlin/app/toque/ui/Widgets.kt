@@ -22,9 +22,15 @@ class ValueCard(c: Context, label: String, icon: Icon.Kind) : LinearLayout(c) {
     var onMinus: () -> Unit = {}
     var onPlus: () -> Unit = {}
     var onSelect: () -> Unit = {}
+    /**
+     * Saisie directe de la valeur (pavé numérique de la durée) : un appui sur la carte déjà choisie l'ouvre ;
+     * null : l'appui ne fait que choisir la carte.
+     */
+    var onEdit: (() -> Unit)? = null
     /** Répétition à l'appui long (désactivée pendant une cuisson pour vitesse et température). */
     var repeatEnabled = true
     private var isSel = false
+    private var editable = true
 
     init {
         orientation = VERTICAL
@@ -48,7 +54,10 @@ class ValueCard(c: Context, label: String, icon: Icon.Kind) : LinearLayout(c) {
         buttons.addView(plus, LayoutParams(0, Ui.u(60), 1f))
         addView(buttons, Ui.lp(t = 14))
         isClickable = true
-        setOnClickListener { onSelect() }
+        setOnClickListener {
+            val edit = onEdit
+            if (isSel && editable && edit != null) edit() else onSelect()
+        }
         refreshBg()
     }
 
@@ -66,6 +75,7 @@ class ValueCard(c: Context, label: String, icon: Icon.Kind) : LinearLayout(c) {
     }
 
     fun setEditable(on: Boolean) {
+        editable = on
         Ui.setButtonEnabled(minus, on)
         Ui.setButtonEnabled(plus, on)
     }

@@ -17,6 +17,7 @@ import app.toque.core.machine.ManualLimits
 import app.toque.core.machine.ManualSettings
 import app.toque.core.machine.SafetyPolicy
 import app.toque.core.machine.Snapshot
+import app.toque.ui.DurationKeypad
 import app.toque.ui.HoldButton
 import app.toque.ui.Icon
 import app.toque.ui.MainActivity
@@ -109,6 +110,7 @@ class ManualScreen(
             card.onSelect = { selected = i; refresh() }
             card.onMinus = { change(i, -1) }
             card.onPlus = { change(i, 1) }
+            if (i == 0) card.onEdit = { typeSeconds() }
             cards.addView(card, LinearLayout.LayoutParams(0, Ui.MATCH, 1f).apply { if (i < 2) rightMargin = Ui.u(14) })
         }
         left.addView(cards, LinearLayout.LayoutParams(Ui.MATCH, 0, 1f))
@@ -148,10 +150,16 @@ class ManualScreen(
         return root
     }
 
-    private fun change(card: Int, dir: Int) {
+    private fun change(card: Int, dir: Int) = applyEdit(card, set.change(card, dir))
+
+    /** Le pavé numérique de la durée, sur la carte Durée déjà choisie : la valeur tapée suit le chemin de la molette. */
+    private fun typeSeconds() {
+        DurationKeypad.open(a, seconds, set.limits.minSeconds, set.maxSeconds) { typed -> applyEdit(0, set.withSeconds(typed)) }
+    }
+
+    private fun applyEdit(card: Int, e: ManualSettings.Edit) {
         val s = a.snapshot
         val old = set
-        val e = set.change(card, dir)
         set = e.settings
         for (m in e.messages) a.toast(m)
         val liveEdit = following && s.kind?.name == "MANUAL"

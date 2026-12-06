@@ -1109,5 +1109,8 @@
   "Mode clair": "Heller Modus",
   "Mode sombre": "Dunkler Modus",
   "Balance sur toutes les étapes des recettes": "Waage bei allen Rezeptschritten",
-  "Poids et Tare restent à portée sur les étapes sans pesée (« Ajoutez 600 ml d'eau… »). Masqués pendant un programme.": "Gewicht und Tara bleiben bei Schritten ohne Abwiegen verfügbar („600 ml Wasser hinzufügen…“). Während eines Programms ausgeblendet."
+  "Poids et Tare restent à portée sur les étapes sans pesée (« Ajoutez 600 ml d'eau… »). Masqués pendant un programme.": "Gewicht und Tara bleiben bei Schritten ohne Abwiegen verfügbar („600 ml Wasser hinzufügen…“). Während eines Programms ausgeblendet.",
+  "Durée minimale : %s": "Minimale Dauer: %s",
+  "De %s à %s": "Von %s bis %s",
+  "Valider": "Bestätigen"
 }

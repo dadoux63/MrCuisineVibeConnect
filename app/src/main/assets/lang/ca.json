@@ -1109,5 +1109,8 @@
   "Mode clair": "Mode clar",
   "Mode sombre": "Mode fosc",
   "Balance sur toutes les étapes des recettes": "Bàscula a tots els passos de les receptes",
-  "Poids et Tare restent à portée sur les étapes sans pesée (« Ajoutez 600 ml d'eau… »). Masqués pendant un programme.": "El pes i la tara continuen a mà als passos sense pesatge («Afegiu 600 ml d'aigua…»). Amagats durant un programa."
+  "Poids et Tare restent à portée sur les étapes sans pesée (« Ajoutez 600 ml d'eau… »). Masqués pendant un programme.": "El pes i la tara continuen a mà als passos sense pesatge («Afegiu 600 ml d'aigua…»). Amagats durant un programa.",
+  "Durée minimale : %s": "Durada mínima: %s",
+  "De %s à %s": "De %s a %s",
+  "Valider": "Confirmar"
 }

@@ -1109,5 +1109,8 @@
   "Mode clair": "Світлий режим",
   "Mode sombre": "Темний режим",
   "Balance sur toutes les étapes des recettes": "Ваги на всіх кроках рецептів",
-  "Poids et Tare restent à portée sur les étapes sans pesée (« Ajoutez 600 ml d'eau… »). Masqués pendant un programme.": "Вага й тара доступні на кроках без зважування («Додайте 600 мл води…»). Приховані під час програми."
+  "Poids et Tare restent à portée sur les étapes sans pesée (« Ajoutez 600 ml d'eau… »). Masqués pendant un programme.": "Вага й тара доступні на кроках без зважування («Додайте 600 мл води…»). Приховані під час програми.",
+  "Durée minimale : %s": "Мінімальна тривалість: %s",
+  "De %s à %s": "Від %s до %s",
+  "Valider": "Підтвердити"
 }

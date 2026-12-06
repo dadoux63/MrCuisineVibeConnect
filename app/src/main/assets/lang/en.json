@@ -1146,5 +1146,8 @@
   "Ajoutée à « Cette semaine ».": "Added to “This week”.",
   "Semaine vidée.": "Week cleared.",
   "Balance sur toutes les étapes des recettes": "Scale on every recipe step",
-  "Poids et Tare restent à portée sur les étapes sans pesée (« Ajoutez 600 ml d'eau… »). Masqués pendant un programme.": "Weight and Tare stay at hand on steps without weighing (“Add 600 ml of water…”). Hidden while a programme runs."
+  "Poids et Tare restent à portée sur les étapes sans pesée (« Ajoutez 600 ml d'eau… »). Masqués pendant un programme.": "Weight and Tare stay at hand on steps without weighing (“Add 600 ml of water…”). Hidden while a programme runs.",
+  "Durée minimale : %s": "Minimum duration: %s",
+  "De %s à %s": "From %s to %s",
+  "Valider": "Confirm"
 }
