@@ -37,10 +37,8 @@ object Ipc {
     const val CONFIRM_COLD = 24
     const val FORGET_BOWL = 25
     const val STANDBY = 26
-    const val SKIP_PREHEAT = 27
-    /** Interface → service : étape de la recette guidée, pour le serveur d'état. Aucun effet sur la machine.
-     *  Ajout local (domotique) : toujours après le dernier code amont (27 = SKIP_PREHEAT, PR #156). */
-    const val RECIPE = 28
+    /** Interface → service : étape de la recette guidée, pour le serveur d'état. Aucun effet sur la machine. */
+    const val RECIPE = 27
 
     /** Clé de la langue de l'interface, jointe à chaque commande. */
     const val LANG = "lang"
@@ -110,8 +108,6 @@ object Ipc {
         // sinon valeur fixe en secondes) et fin sur « température atteinte ».
         b.putIntArray("timers", j.phases.map { timerCode(it.timer) }.toIntArray())
         b.putBooleanArray("untilTemp", j.phases.map { it.untilTemperature }.toBooleanArray())
-        // Vapeur : phase de préchauffage, avant la durée choisie.
-        b.putBooleanArray("preheat", j.phases.map { it.preheat }.toBooleanArray())
         return b
     }
 
@@ -128,9 +124,7 @@ object Ipc {
         val programCelsius = b.getIntArray("programCelsius") ?: IntArray(n) { -1 }
         val timers = b.getIntArray("timers") ?: IntArray(n) { TIMER_TOTAL }
         val untilTemp = b.getBooleanArray("untilTemp") ?: BooleanArray(n)
-        val preheat = b.getBooleanArray("preheat") ?: BooleanArray(n)
-        if (programs.size != n || smartLevels.size != n || programCelsius.size != n || timers.size != n || untilTemp.size != n ||
-            preheat.size != n) return null
+        if (programs.size != n || smartLevels.size != n || programCelsius.size != n || timers.size != n || untilTemp.size != n) return null
         val phases = (0 until n).map { i ->
             val op = Operation.values().firstOrNull { it.wire == ops[i] } ?: return null
             val dir = if (dirs[i] == 0) Direction.COUNTER_CLOCKWISE else Direction.CLOCKWISE
@@ -145,7 +139,7 @@ object Ipc {
             }
             val celsius = if (programCelsius[i] < 0) null else programCelsius[i]
             Phase(Setting(op, speeds[i], temps[i], dir, program = program, smartLevel = smartLevel, programCelsius = celsius),
-                durations[i], timer, untilTemp[i], preheat[i])
+                durations[i], timer, untilTemp[i])
         }
         return JobSpec(
             kind = try { JobKind.valueOf(b.getString("kind") ?: "") } catch (_: Exception) { return null },
