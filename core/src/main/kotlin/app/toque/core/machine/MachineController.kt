@@ -534,6 +534,28 @@ class MachineController(
         return Verdict.OK
     }
 
+    /**
+     * Passe le préchauffage de la vapeur : la cuisson commence tout de suite, avec toute sa durée.
+     * Seulement pendant un préchauffage (en cours, au démarrage ou en pause) ; le réglage suivant est
+     * le même et repasse par les vérifications habituelles ([enterPhase]) avant d'être envoyé.
+     */
+    fun skipPreheat(): Verdict {
+        val now = clock.nowMs()
+        val j = job ?: return Verdict.refuse("idle", tr("Aucun programme"))
+        if (!j.active || !j.phase.preheat || j.phaseIndex + 1 >= j.spec.phases.size)
+            return Verdict.refuse("no_preheat", tr("Pas de préchauffage en cours"))
+        if (j.state == JobState.RUNNING && j.waitingStop == null) {
+            advancePhase(j, now)
+        } else {
+            // Démarrage, reprise ou pause : la phase suivante partira comme partait le préchauffage.
+            j.phaseIndex++
+            j.phaseElapsed = 0
+            startPhaseTimer(j)
+            emit(EventType.PHASE_CHANGED, j.spec.label)
+        }
+        return Verdict.OK
+    }
+
     /** Arrêt demandé par l'utilisateur. Toujours accepté. */
     fun stop(): Verdict {
         turboStartedAt = null
@@ -734,7 +756,8 @@ class MachineController(
                     raiseFault(FaultCode.STOP_TIMEOUT, tr("Le moteur ne s'arrête pas entre deux phases"))
                     return
                 }
-                if ((ws == null && !prolonge) || !j.spec.capturedSteps) j.totalElapsed += dt
+                // Préchauffage de la vapeur : hors durée de cuisson, elle part à sa fin.
+                if (((ws == null && !prolonge) || !j.spec.capturedSteps) && !j.phase.preheat) j.totalElapsed += dt
                 if (ws != null) {
                     if (barrierMet(ws, now)) {
                         j.waitingStop = null
@@ -803,15 +826,22 @@ class MachineController(
     }
 
     /**
-     * Préchauffe du nettoyage long : la carte a levé le bit 5 (« température atteinte ») dans une
-     * réponse à la trame de cette phase (même niveau de température), reçue après son début.
+     * Fin anticipée d'une phase, d'après une réponse de la base reçue après son début (jamais un
+     * échantillon antérieur ni périmé) :
+     *  - préchauffe du nettoyage long (Smart) : la carte a levé le bit 5 (« température atteinte »)
+     *    pour la trame de cette phase (même niveau de température) ;
+     *  - préchauffage de la vapeur (Connect) : la température mesurée atteint [Phase.untilMeasuredC]
+     *    (le bit 5 n'y sert à rien : l'eau qui bout n'atteint jamais les 120 °C demandés).
      */
     private fun temperatureReached(j: ActiveJob, now: Long): Boolean {
         val p = j.phase
-        if (!p.untilTemperature) return false
+        val c = p.untilMeasuredC
+        if (!p.untilTemperature && c == null) return false
         val t = latest ?: return false
+        if (seq <= j.phaseSeq || !fresh(now)) return false
+        if (c != null) return codec.temperatureReliable && t.actualTemperature >= c
         val level = p.setting.program?.level ?: return false
-        return seq > j.phaseSeq && fresh(now) && t.aboveTargetTemperature && t.targetTemperatureLevel == level
+        return t.aboveTargetTemperature && t.targetTemperatureLevel == level
     }
 
     /**
@@ -979,6 +1009,8 @@ class MachineController(
             elapsedMs = j?.totalElapsed ?: 0,
             totalMs = j?.spec?.totalMs ?: 0,
             remainingMs = remaining,
+            preheating = j != null && !j.ended && j.phase.preheat,
+            preheatElapsedMs = if (j != null && !j.ended && j.phase.preheat) j.phaseElapsed else 0,
             waitingStop = j != null && (j.waitingStop != null || j.state == JobState.STARTING || j.state == JobState.STOPPING),
             jobSpeed = s?.speed ?: 0,
             jobTempLevel = s?.temperatureLevel ?: 0,
@@ -997,6 +1029,7 @@ class MachineController(
             txFrames = txFrames,
             rxFrames = rxFrames,
             invalidFrames = parser.invalidFrames,
+            standby = standby,
         )
     }
 }

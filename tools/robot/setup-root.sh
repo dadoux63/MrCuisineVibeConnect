@@ -13,8 +13,10 @@ U=$(stat -c %u /data/data/app.toque 2>/dev/null)
 if magisk --sqlite "REPLACE INTO policies (uid,policy,until,logging,notification) VALUES($U,2,0,0,0)"; then
   echo "Toque allowed in Magisk"
 fi
-# Magisk runs /data/adb/service.d/*.sh at every start, after that clean-up and before Android
-# starts Toque. The script does nothing once Toque is uninstalled.
+# Magisk runs /data/adb/service.d/*.sh at every start, usually after that clean-up and before
+# Android starts Toque; on a slow robot the clean-up can come later, so the script writes the rule
+# again for 2 minutes. It does nothing once Toque is uninstalled. Toque puts it back by itself when
+# it is missing or older than the one in its APK.
 S=/data/adb/service.d/toque-su.sh
 D=${0%/*}
 [ "$D" = "$0" ] && D=.

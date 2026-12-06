@@ -40,6 +40,13 @@ abstract class Screen(val a: MainActivity) {
     open fun ownsFinishSound(e: MachineEvent): Boolean = false
     open fun onKnob(delta: Int): Boolean = false
     open fun onKnobPress(): Boolean = false
+    /**
+     * L'écran se sert de l'appui long de la molette (500 ms) : son appui simple part alors au relâchement,
+     * et un double appui peut avoir un sens ([onKnobDoubleClick]). Programmes (#105), Recettes (#150).
+     */
+    open val wantsKnobLongPress: Boolean get() = false
+    open fun onKnobLongPress(): Boolean = false
+    open fun onKnobDoubleClick(): Boolean = false
     /** false : l'écran demande d'abord confirmation (modifications non enregistrées) et appelle [proceed] si on confirme. */
     open fun canLeave(proceed: () -> Unit): Boolean = true
     /** Empêche la mise en veille tant que cet écran est affiché (balance). */
@@ -72,8 +79,8 @@ class TopBar(private val a: MainActivity) : LinearLayout(a) {
         repeatMode = ValueAnimator.REVERSE
         repeatCount = ValueAnimator.INFINITE
     }
-    private val lid = barChip(tr("Couvercle ouvert"), Icon.Kind.LID, Ui.WARN, 0x33FFC14D)
-    private val bowl = barChip(tr("Bol retiré"), Icon.Kind.POT, Ui.WARN, 0x33FFC14D)
+    private val lid = barChip(tr("Couvercle ouvert"), Icon.Kind.LID, Ui.WARN, Ui.WARN_DIM)
+    private val bowl = barChip(tr("Bol retiré"), Icon.Kind.POT, Ui.WARN, Ui.WARN_DIM)
     private val link = barChip("", Icon.Kind.LINK, Ui.TEXT2)
     /** La pastille de liaison n'a que son icône (vrai robot, base prête, aucune alerte). */
     private var linkQuiet = false
@@ -382,6 +389,8 @@ class MachineBar(private val a: MainActivity) : FrameLayout(a) {
     private val tempChip = Ui.chip(a, "", Icon.Kind.THERMO, Ui.TEXT)
     private val dirChip = Ui.chip(a, tr("Inverse"), Icon.Kind.REVERSE, Ui.COOL)
     private val pauseBtn: LinearLayout
+    /** Vapeur : passer le préchauffage, visible seulement pendant celui-ci. */
+    private val skipBtn: LinearLayout
     private val stopBtn: LinearLayout
     private val okBtn: LinearLayout
     private val faultText = Ui.text(a, "", 19f, Ui.TEXT, Ui.MEDIUM)
@@ -425,13 +434,17 @@ class MachineBar(private val a: MainActivity) : FrameLayout(a) {
             a.machine.stop()
         }
         okBtn = Ui.button(a, "OK", Ui.Style.SECONDARY, Icon.Kind.CHECK, height = BUTTON) { a.machine.clearFinished() }
+        skipBtn = Ui.button(a, tr("Passer le préchauffage"), Ui.Style.SECONDARY, Icon.Kind.CHEVRON, height = BUTTON, textSize = 18f) {
+            a.machine.skipPreheat { a.refusal(it) }
+        }
+        skipBtn.visibility = View.GONE
+        jobRow.addView(skipBtn, Ui.lp(Ui.WRAP, Ui.WRAP, l = 6))
         jobRow.addView(pauseBtn, Ui.lp(Ui.u(84), Ui.WRAP, l = 6))
         jobRow.addView(stopBtn, Ui.lp(Ui.u(84), Ui.WRAP, l = 10))
         jobRow.addView(okBtn, Ui.lp(Ui.WRAP, Ui.WRAP, l = 10))
         addView(jobRow, Ui.flp(Ui.MATCH, Ui.WRAP))
         // Alerte : la même carte, en rouge sombre ; en rouge pâle sur le thème clair, où le texte est foncé.
-        faultRow.background = if (Ui.light) Ui.round(0xFFFDE7E7.toInt(), RADIUS, 0xFFEFAFAF.toInt(), 1f)
-            else Ui.round(0xFF3A1416.toInt(), RADIUS, 0xFF6B2529.toInt(), 1f)
+        faultRow.background = Ui.round(Ui.FAULT_BG, RADIUS, Ui.FAULT_BORDER, 1f)
         faultRow.setPadding(Ui.u(TEXT_INSET), Ui.u(INSET), Ui.u(INSET), Ui.u(INSET))
         faultRow.minimumHeight = Ui.u(BUTTON + 2 * INSET)
         faultRow.addView(Icon(a, Icon.Kind.WARNING, Ui.DANGER), LinearLayout.LayoutParams(Ui.u(34), Ui.u(34)).apply { rightMargin = Ui.u(14) })
@@ -481,13 +494,16 @@ class MachineBar(private val a: MainActivity) : FrameLayout(a) {
             showTurbo(s.turboRemainingMs)
             removeCallbacks(turboFrame)
             postOnAnimation(turboFrame)
-            setButtons(running = false, ended = false, turbo = true)
+            setButtons(running = false, ended = false, turbo = true, preheating = false)
             return
         }
         Ui.setText(label, s.jobLabel)
         Ui.setText(state, when (st) {
             JobState.STARTING -> if (s.elapsedMs == 0L) tr("Démarrage…") else tr("Reprise…")
-            JobState.RUNNING -> if (s.waitingStop) tr("Changement de sens…") else if (s.phaseCount > 1) tr("En cours · phase %d/%d", s.phaseIndex + 1, s.phaseCount) else tr("En cours")
+            // Vapeur : la durée affichée est celle de la cuisson qui suivra, elle ne décompte pas encore ;
+            // le préchauffage montre où en est le bol (idée de #156, captn3m0du74).
+            JobState.RUNNING -> if (s.preheating) tr("Préchauffage · %s", s.bowlTempText(app.toque.core.robot.RobotProfiles.active.capabilities))
+                else if (s.waitingStop) tr("Changement de sens…") else if (s.phaseCount > 1) tr("En cours · phase %d/%d", s.phaseIndex + 1, s.phaseCount) else tr("En cours")
             JobState.STOPPING -> tr("Arrêt du moteur…")
             JobState.PAUSED -> when (s.pauseReason) {
                 "LID" -> tr("Pause : couvercle ouvert")
@@ -520,7 +536,7 @@ class MachineBar(private val a: MainActivity) : FrameLayout(a) {
         val dirVis = if (s.jobReverse && s.jobKind == "MANUAL") View.VISIBLE else View.GONE
         if (dirChip.visibility != dirVis) dirChip.visibility = dirVis
         val ended = st == JobState.FINISHED || st == JobState.ABORTED
-        setButtons(running = st != JobState.PAUSED, ended = ended, turbo = false)
+        setButtons(running = st != JobState.PAUSED, ended = ended, turbo = false, preheating = s.preheating)
     }
 
     /** Décompte du Turbo : les secondes entières qui restent (3, 2, 1) et la barre, pleine au départ, qui se vide. */
@@ -545,14 +561,17 @@ class MachineBar(private val a: MainActivity) : FrameLayout(a) {
         super.onDetachedFromWindow()
     }
 
-    private fun setButtons(running: Boolean, ended: Boolean, turbo: Boolean) {
+    private fun setButtons(running: Boolean, ended: Boolean, turbo: Boolean, preheating: Boolean) {
+        val skipVis = if (preheating && !ended && !turbo) View.VISIBLE else View.GONE
+        if (skipBtn.visibility != skipVis) skipBtn.visibility = skipVis
         pauseBtn.visibility = if (ended || turbo) View.GONE else View.VISIBLE
         // Turbo : le bouton Stop reste, un second moyen d'arrêter (en plus du relâchement et de la durée
         // maximale d'un appui, Limits.MAX_MS_TURBO_PRESS).
         stopBtn.visibility = if (ended) View.GONE else View.VISIBLE
         okBtn.visibility = if (ended) View.VISIBLE else View.GONE
         (pauseBtn.getChildAt(0) as Icon).set(if (running) Icon.Kind.PAUSE else Icon.Kind.PLAY)
-        chips.visibility = if (turbo) View.GONE else View.VISIBLE
+        // Préchauffage : le bouton « Passer » prend la place des pastilles.
+        chips.visibility = if (turbo || preheating) View.GONE else View.VISIBLE
     }
 
     companion object {

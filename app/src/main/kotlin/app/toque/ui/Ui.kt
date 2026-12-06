@@ -4,9 +4,11 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Outline
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
@@ -22,6 +24,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import app.toque.Prefs
 import app.toque.core.i18n.tr
 import app.toque.core.look.ColourWheel
 
@@ -44,56 +47,35 @@ object Ui {
         0xFFFF6F61.toInt(), // corail
     )
 
-    var light = false
+    /** Single palette owner; screens continue using the existing Ui colour accessors. */
+    val themes: List<ThemePalette> get() = ThemePalettes.all
+    var theme: ThemePalette = ThemePalettes.original
         private set
-
-    var BG = 0xFF0A1322.toInt()
-        private set
-    var SURFACE = 0xFF131D2E.toInt()
-        private set
-    var SURFACE2 = 0xFF1A2639.toInt()
-        private set
-    var SURFACE3 = 0xFF223048.toInt()
-        private set
-    var STROKE = 0xFF2A3A55.toInt()
-        private set
-    var TEXT = 0xFFF3F5F9.toInt()
-        private set
-    var TEXT2 = 0xFF9CA8BC.toInt()
-        private set
-    var TEXT3 = 0xFF66738A.toInt()
-        private set
-    var SCRIM = 0xCC000000.toInt()
-        private set
-    private var bgGradient = intArrayOf(0xFF16294A.toInt(), 0xFF0D1A31.toInt(), 0xFF070E1B.toInt())
-    private var rippleColor = 0x33FFFFFF
-    private var placeholders = intArrayOf(
-        0xFF3A2416.toInt(), 0xFF16302A.toInt(), 0xFF2B2140.toInt(), 0xFF3B1E26.toInt(),
-        0xFF1C2B3E.toInt(), 0xFF35301A.toInt(), 0xFF1E3320.toInt(), 0xFF3A2A1C.toInt(),
-    )
-    private var placeholderPairs = makePlaceholderPairs(placeholders)
-
-    private fun makePlaceholderPairs(palette: IntArray): Array<IntArray> =
+    val light: Boolean get() = theme.light
+    val BG: Int get() = theme.bg
+    val SURFACE: Int get() = theme.surface
+    val SURFACE2: Int get() = theme.surface2
+    val SURFACE3: Int get() = theme.surface3
+    val STROKE: Int get() = theme.stroke
+    val TEXT: Int get() = theme.text
+    val TEXT2: Int get() = theme.text2
+    val TEXT3: Int get() = theme.text3
+    val SCRIM: Int get() = theme.scrim
+    private val rippleColor: Int get() = theme.rippleColor
+    val COOL: Int get() = theme.cool
+    val OK: Int get() = theme.ok
+    val WARN: Int get() = theme.warn
+    val DANGER: Int get() = theme.danger
+    val ON_COOL: Int get() = theme.onCool
+    val ON_WARN: Int get() = theme.onWarn
+    val FAULT_BG: Int get() = theme.faultBackground
+    val FAULT_BORDER: Int get() = theme.faultBorder
+    // Preserve legacy warning washes; new themes derive their wash from their warning colour.
+    val WARN_DIM: Int get() = if (theme.id == "original" || theme.id == "light") 0x33FFC14D
+        else (WARN and 0x00FFFFFF) or 0x33000000
+    private var placeholderPairs = makePlaceholderPairs(theme.placeholders)
+    private fun makePlaceholderPairs(palette: List<Int>): Array<IntArray> =
         Array(palette.size) { i -> intArrayOf(palette[i], palette[(i + 3) % palette.size]) }
-
-    /**
-     * Couleurs d'état : information, réussi, avertissement, danger. Claires sur le thème sombre ;
-     * sur le thème clair, des teintes foncées, lisibles en texte et en icône sur un fond clair
-     * (les mêmes servent aux jauges et aux boutons, avec [ON_COOL] et [ON_WARN] pour le texte posé dessus).
-     */
-    var COOL = COOL_ON_DARK
-        private set
-    var OK = OK_ON_DARK
-        private set
-    var WARN = WARN_ON_DARK
-        private set
-    var DANGER = DANGER_ON_DARK
-        private set
-    /** Texte posé sur un fond [COOL] (bouton) ou [WARN] (Turbo maintenu). */
-    var ON_COOL = 0xFF04131C.toInt()
-        private set
-    var ON_WARN = 0xFF1A1405.toInt()
-        private set
 
     /** Les couleurs d'état du thème sombre, pour ce qui reste sombre quel que soit le thème (veille). */
     const val COOL_ON_DARK = 0xFF5CC8FF.toInt()
@@ -123,14 +105,13 @@ object Ui {
     /** [color] peut être l'accent : une des dix, ou une couleur qui passe la garde de la roue (ColourWheel). */
     fun accepts(color: Int): Boolean = color in ACCENTS || ColourWheel.accepts(color)
 
-    /** Choisit l'accent ; une couleur refusée ([accepts]) laisse l'orange d'origine. */
+    /** Select an accent; an invalid value restores the current theme default. */
     fun setAccent(color: Int) {
         val opaque = color or (0xFF shl 24)
-        val c = if (color in ACCENTS) color else if (accepts(opaque)) opaque else ACCENTS[0]
+        val c = if (color in ACCENTS) color else if (accepts(opaque)) opaque else theme.accent
         ACCENT = c
         ACCENT_DIM = (c and 0x00FFFFFF) or 0x33000000
-        fun dark(ch: Int) = (((c shr ch) and 0xFF) * 0.12f).toInt() shl ch
-        ON_ACCENT = (0xFF shl 24) or dark(16) or dark(8) or dark(0)
+        ON_ACCENT = if (c == theme.accent) theme.onAccent else ColourWheel.onAccent(c)
         ACCENT_INK = inkOf(c)
     }
 
@@ -139,64 +120,37 @@ object Ui {
      * sur le fond discret de l'accent ([ACCENT_DIM] posé sur SURFACE2 : puces, numéros d'étape).
      */
     fun inkOf(color: Int): Int {
-        if (!light) return color
+        if (!light && theme.id == "original") return color
         fun dim(ch: Int): Int {
             val b = (SURFACE2 shr ch) and 0xFF
             return Math.round(b + (((color shr ch) and 0xFF) - b) * (0x33 / 255f)) shl ch
         }
         val dimBack = (0xFF shl 24) or dim(16) or dim(8) or dim(0)
-        return ColourWheel.ink(color, intArrayOf(BG, SURFACE, SURFACE2, SURFACE3, dimBack))
+        if (light) return ColourWheel.ink(color, intArrayOf(BG, SURFACE, SURFACE2, SURFACE3, dimBack))
+        // New dark palettes may have lighter gradients: fall back to readable foreground ink.
+        val backs = intArrayOf(BG, SURFACE, SURFACE2, SURFACE3, dimBack) + theme.bgGradient + theme.surfaceGradient
+        return if (backs.all { ColourWheel.contrast(color, it) >= 4.5 }) color else TEXT
     }
 
-    /** Applique le thème clair ou sombre (fond, surfaces, texte). L'accent est inchangé. */
-    fun setTheme(lightTheme: Boolean) {
-        light = lightTheme
-        if (lightTheme) {
-            BG = 0xFFF3F5F8.toInt()
-            SURFACE = 0xFFFFFFFF.toInt()
-            SURFACE2 = 0xFFEBEEF3.toInt()
-            SURFACE3 = 0xFFDEE3EB.toInt()
-            STROKE = 0xFFC5CDD9.toInt()
-            TEXT = 0xFF1A2332.toInt()
-            TEXT2 = 0xFF5A6578.toInt()
-            TEXT3 = 0xFF8B95A8.toInt()
-            SCRIM = 0x99000000.toInt()
-            bgGradient = intArrayOf(0xFFF7F8FB.toInt(), 0xFFEEF1F6.toInt(), 0xFFE4E9F1.toInt())
-            rippleColor = 0x22000000
-            COOL = 0xFF0B6FA8.toInt()
-            OK = 0xFF10794D.toInt()
-            WARN = 0xFF9A5B00.toInt()
-            DANGER = 0xFFC62828.toInt()
-            ON_COOL = Color.WHITE
-            ON_WARN = Color.WHITE
-            placeholders = intArrayOf(
-                0xFFE8D5C4.toInt(), 0xFFC5DDD4.toInt(), 0xFFD4CDE4.toInt(), 0xFFE4CCD2.toInt(),
-                0xFFC8D5E4.toInt(), 0xFFE0DBC4.toInt(), 0xFFC9DEC9.toInt(), 0xFFE4D4C4.toInt(),
-            )
-        } else {
-            BG = 0xFF0A1322.toInt()
-            SURFACE = 0xFF131D2E.toInt()
-            SURFACE2 = 0xFF1A2639.toInt()
-            SURFACE3 = 0xFF223048.toInt()
-            STROKE = 0xFF2A3A55.toInt()
-            TEXT = 0xFFF3F5F9.toInt()
-            TEXT2 = 0xFF9CA8BC.toInt()
-            TEXT3 = 0xFF66738A.toInt()
-            SCRIM = 0xCC000000.toInt()
-            bgGradient = intArrayOf(0xFF16294A.toInt(), 0xFF0D1A31.toInt(), 0xFF070E1B.toInt())
-            rippleColor = 0x33FFFFFF
-            placeholders = intArrayOf(
-                0xFF3A2416.toInt(), 0xFF16302A.toInt(), 0xFF2B2140.toInt(), 0xFF3B1E26.toInt(),
-                0xFF1C2B3E.toInt(), 0xFF35301A.toInt(), 0xFF1E3320.toInt(), 0xFF3A2A1C.toInt(),
-            )
-            COOL = COOL_ON_DARK
-            OK = OK_ON_DARK
-            WARN = WARN_ON_DARK
-            DANGER = DANGER_ON_DARK
-            ON_COOL = 0xFF04131C.toInt()
-            ON_WARN = 0xFF1A1405.toInt()
-        }
-        placeholderPairs = makePlaceholderPairs(placeholders)
+    /** One restoration path for startup, local settings and phone changes. No preference writes except migration. */
+    fun applyPreferences(prefs: Prefs) {
+        setTheme(prefs.themeId)
+        setAccent(prefs.accentColor)
+    }
+
+    /** Compatibility path: existing light/dark callers keep their selected accent. */
+    fun setTheme(lightTheme: Boolean) = applyPalette(if (lightTheme) ThemePalettes.light else ThemePalettes.original)
+
+    /** Named-theme selection uses its default accent; persistence belongs to the settings layer. */
+    fun setTheme(id: String) {
+        applyPalette(ThemePalettes.resolve(id))
+        setAccent(theme.accent)
+    }
+
+    /** Changes palette-derived caches only; callers recreate already inflated views as before. */
+    private fun applyPalette(palette: ThemePalette) {
+        theme = palette
+        placeholderPairs = makePlaceholderPairs(palette.placeholders)
         ACCENT_INK = inkOf(ACCENT)
     }
 
@@ -228,6 +182,37 @@ object Ui {
             setColor(color)
             if (strokeWidth > 0) setStroke(u(strokeWidth), strokeColor)
         }
+
+    /** Moulded edge with a few translucent native shapes: no bitmap blur or per-frame work.
+     * Shadows stay within the view; insets are visual only and never alter touch geometry. */
+    fun reliefSurface(radius: Float, inset: Boolean = false, selected: Boolean = false): Drawable {
+        val layers = mutableListOf<Drawable>()
+        if (!inset) repeat(5) { step ->
+            val shadow = if (light) (STROKE and 0x00FFFFFF) or ((8 + step * 4) shl 24)
+                else (20 + step * 8) shl 24
+            layers += round(shadow, radius - step / 2f)
+        }
+        val edgeIndex = layers.size
+        val edge = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            if (inset) intArrayOf(STROKE, theme.cardHighlight) else intArrayOf(theme.cardHighlight, SURFACE))
+        edge.cornerRadius = uf(radius - if (inset) 0f else 4f)
+        layers += edge
+        val face = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            if (inset) theme.surfaceGradient.reversed().toIntArray() else theme.surfaceGradient.toIntArray())
+        face.cornerRadius = uf(radius - if (inset) 2f else 6f)
+        layers += face
+        if (selected) layers += round(Color.TRANSPARENT, radius - 4f, ACCENT, 2.5f)
+        return object : LayerDrawable(layers.toTypedArray()) {
+            override fun getPadding(padding: Rect): Boolean { padding.set(0, 0, 0, 0); return false }
+        }.apply {
+            if (inset) setLayerInset(1, u(2), u(2), u(2), u(2)) else {
+                repeat(5) { step -> setLayerInset(step, u(step), u(4 + step), u(step), u(step)) }
+                setLayerInset(edgeIndex, u(4), u(1), u(4), u(6))
+                setLayerInset(edgeIndex + 1, u(6), u(3), u(6), u(8))
+                if (selected) setLayerInset(edgeIndex + 2, u(4), u(1), u(4), u(6))
+            }
+        }
+    }
 
     fun pressable(base: Drawable, radius: Float, ripple: Int = rippleColor): Drawable =
         RippleDrawable(ColorStateList.valueOf(ripple), base, round(Color.WHITE, radius))
@@ -353,8 +338,9 @@ object Ui {
     enum class Style { PRIMARY, SECONDARY, DANGER, GHOST, COOL }
 
     /** Bouton arrondi avec icône facultative. */
+    /** [padH] : marge intérieure à gauche et à droite, en dp (boutons serrés côte à côte, #147). */
     fun button(c: Context, label: String, style: Style = Style.SECONDARY, icon: Icon.Kind? = null,
-               height: Int = 64, textSize: Float = 20f, onClick: (View) -> Unit): LinearLayout {
+               height: Int = 64, textSize: Float = 20f, padH: Int = 22, onClick: (View) -> Unit): LinearLayout {
         val (bg, fg) = when (style) {
             Style.PRIMARY -> ACCENT to ON_ACCENT
             Style.SECONDARY -> SURFACE3 to TEXT
@@ -364,9 +350,11 @@ object Ui {
         }
         val row = horizontal(c, Gravity.CENTER)
         row.minimumHeight = u(height)
-        row.setPadding(u(22), 0, u(22), 0)
-        val base = if (style == Style.GHOST) round(Color.TRANSPARENT, height / 2f, STROKE, 1.5f) else round(bg, height / 2f)
+        row.setPadding(u(padH), 0, u(padH), 0)
+        val base = if (theme.raisedControls && style == Style.SECONDARY) reliefSurface(height / 2f)
+            else if (style == Style.GHOST) round(Color.TRANSPARENT, height / 2f, STROKE, 1.5f) else round(bg, height / 2f)
         row.background = pressable(base, height / 2f)
+        if (theme.raisedControls && style == Style.SECONDARY) row.elevation = uf(2f)
         if (icon != null) {
             row.addView(Icon(c, icon, fg), LinearLayout.LayoutParams(u(textSize * 1.3f), u(textSize * 1.3f)).apply {
                 if (label.isNotEmpty()) rightMargin = u(10)
@@ -549,7 +537,14 @@ object Ui {
     }
 
     fun card(c: Context, radius: Float = 24f, color: Int = SURFACE): LinearLayout = vertical(c).apply {
-        background = round(color, radius)
+        background = if (color == SURFACE && theme.raisedControls) reliefSurface(radius)
+        else if (color == SURFACE && theme.surfaceGradient.isNotEmpty()) {
+            GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, theme.surfaceGradient.toIntArray()).apply {
+                cornerRadius = uf(radius)
+                if (theme.cardHighlight != 0) setStroke(u(1), theme.cardHighlight)
+            }
+        } else round(color, radius)
+        if (color == SURFACE) elevation = uf(theme.cardElevation)
         setPadding(u(20), u(18), u(20), u(18))
     }
 
@@ -605,7 +600,9 @@ object Ui {
 
     /** Fond de l'appli : dégradé selon le thème. */
     fun background(): GradientDrawable =
-        GradientDrawable(GradientDrawable.Orientation.TL_BR, bgGradient.copyOf())
+        GradientDrawable(
+            if (theme.backgroundDirection == ThemePalette.Direction.VERTICAL) GradientDrawable.Orientation.TOP_BOTTOM
+            else GradientDrawable.Orientation.TL_BR, theme.bgGradient.toIntArray())
 
     fun gradient(colors: IntArray, radius: Float): GradientDrawable =
         GradientDrawable(GradientDrawable.Orientation.TL_BR, colors).apply { setCornerRadius(uf(radius)) }

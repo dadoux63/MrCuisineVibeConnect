@@ -19,6 +19,7 @@ import app.toque.core.companion.StartCommand
 import app.toque.core.companion.ServingsChange
 import app.toque.core.companion.ServingsReply
 import app.toque.core.i18n.tr
+import app.toque.core.machine.Programs
 import app.toque.core.machine.Verdict
 import app.toque.core.recipes.OwnStepSettings
 import app.toque.core.recipes.Recipe
@@ -95,11 +96,18 @@ class RobotHost(
         if (refusal != null) done(refusal)
         else if (spec == null) done(CommandResult.refuse("refused", tr("Le robot a refusé la demande")))
         // Tout refus de la machine (mixage à chaud compris) en est un : aucune confirmation ici.
-        else app.machine.start(spec) { v ->
+        // Vapeur : le même préchauffage qu'un lancement sur l'écran du robot (Réglages › Cuisson).
+        else app.machine.start(if (app.prefs.steamPreheat) Programs.withSteamPreheat(spec) else spec) { v ->
             if (v.ok) onRemoteStart(c.phoneName)
             done(CommandResult.of(v))
         }
     }
+
+    override val skipsPreheat: Boolean get() = true
+    override val machineMode: String get() = app.prefs.mode.name
+
+    /** Le bouton « Passer le préchauffage » du robot : MachineController.skipPreheat le revérifie. */
+    override fun skipPreheat(): CommandResult = verdict { cb -> app.machine.skipPreheat(cb) }
 
     /** Le bouton OK du robot : retire le programme terminé ou arrêté de l'affichage, rien d'autre. */
     override fun clear(): CommandResult = verdict { cb -> app.machine.clearFinished(cb) }

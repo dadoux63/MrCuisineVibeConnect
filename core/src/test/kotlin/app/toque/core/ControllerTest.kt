@@ -650,9 +650,14 @@ class ControllerTest {
         b.c.tick()
         assertEquals(LinkState.READY, b.c.snapshot().link)
         assertFalse(b.c.snapshot().hasFault)
+        // L'instantané le dit (le Compagnon le répète aux téléphones), et le garde d'un processus à l'autre.
+        val asleep = b.c.snapshot()
+        assertTrue(asleep.standby)
+        assertEquals(asleep, app.toque.core.machine.Snapshot.fromMap(asleep.toMap()))
         b.c.setStandby(false)
         val wakeFrame = b.c.tick()
         assertEquals(Operation.STOP.wire, wakeFrame[3].toInt() and 0xFF)
+        assertFalse(b.c.snapshot().standby)
     }
 
     @Test fun nothingStartsDuringStandbyAndWakingTwiceKeepsLinkLossDetection() {
@@ -684,5 +689,206 @@ class ControllerTest {
         val frame = c.tick()
         assertFalse(c.snapshot().hasFault)
         assertEquals(SmartCodec().stopFrame(Direction.CLOCKWISE).toList(), frame.toList())
+    }
+
+    // ------------------------------------------------------------------ préchauffage de la vapeur (Connect)
+
+    /** Lance une vapeur de [steamMs] avec préchauffage, la base mesurant [startC] °C. */
+    private fun preheatBench(steamMs: Long, startC: Int = 30): Bench {
+        val b = Bench().ready()
+        b.board.measuredC = startC
+        val spec = Programs.steam(steamMs, preheat = true)
+        assertTrue(SafetyPolicy.checkJob(spec, null).toString(), SafetyPolicy.checkJob(spec, null).isEmpty())
+        val v = b.c.startJob(spec)
+        assertTrue(v.message, v.ok)
+        b.step(3_000)
+        return b
+    }
+
+    @Test fun steamPreheatEndsAtBoilingThenRunsTheWholeSteamingTime() {
+        val b = preheatBench(5 * 60_000L)
+        assertTrue(b.snap.preheating)
+        assertEquals(JobState.RUNNING.name, b.snap.jobState)
+        assertEquals(2, b.snap.phaseCount)
+        // Pendant le préchauffage : la durée de cuisson entière, qui ne décompte pas.
+        assertEquals(5 * 60_000L, b.snap.remainingMs)
+        assertEquals(0L, b.snap.elapsedMs)
+        b.step(60_000)
+        assertTrue(b.snap.preheating)
+        assertEquals(5 * 60_000L, b.snap.remainingMs)
+        assertTrue(b.snap.preheatElapsedMs >= 60_000)
+        // 90 °C : pas encore l'ébullition.
+        b.board.measuredC = 90
+        b.step(1_000)
+        assertTrue(b.snap.preheating)
+        b.board.measuredC = 95
+        b.step(300)
+        assertFalse(b.snap.preheating)
+        assertEquals(1, b.snap.phaseIndex)
+        val endedAt = b.clock.now
+        assertTrue(b.snap.remainingMs >= 5 * 60_000L - 300)
+        // Le même réglage vapeur d'un bout à l'autre, sans arrêt entre préchauffage et cuisson.
+        val firstSteam = b.tx.indexOfFirst { it[1] == Operation.STEAM.wire }
+        b.step(5 * 60_000L - 1_000)
+        assertEquals(JobState.RUNNING.name, b.snap.jobState)
+        assertTrue(b.tx.drop(firstSteam).all { it[1] == Operation.STEAM.wire && it[2] == 0 && it[3] == 17 })
+        b.step(4_000)
+        assertEquals(JobState.FINISHED.name, b.snap.jobState)
+        assertTrue(b.clock.now - endedAt >= 5 * 60_000L)
+    }
+
+    @Test fun steamPreheatStopsAfterTenMinutesWhenBoilingIsNeverMeasured() {
+        val b = preheatBench(60_000, startC = 60)
+        b.step(Limits.MAX_MS_STEAM_PREHEAT - 4_000)
+        assertTrue(b.snap.preheating)
+        assertEquals(60_000L, b.snap.remainingMs)
+        b.step(2_000)
+        assertFalse(b.snap.preheating)
+        assertEquals(JobState.RUNNING.name, b.snap.jobState)
+        assertTrue(b.snap.remainingMs >= 58_000)
+        b.step(57_000)
+        assertEquals(JobState.RUNNING.name, b.snap.jobState)
+        b.step(4_000)
+        assertEquals(JobState.FINISHED.name, b.snap.jobState)
+    }
+
+    @Test fun skipPreheatOnlyDuringThePreheatAndKeepsTheWholeSteamingTime() {
+        val idle = Bench().ready()
+        assertTrue(idle.c.skipPreheat().has("idle"))
+        // Vapeur sans préchauffage : rien à passer.
+        assertTrue(idle.c.startJob(Programs.steam(60_000)).ok)
+        idle.step(2_000)
+        assertTrue(idle.c.skipPreheat().has("no_preheat"))
+
+        val b = preheatBench(2 * 60_000L)
+        b.step(20_000)
+        assertTrue(b.snap.preheating)
+        assertTrue(b.c.skipPreheat().ok)
+        assertFalse(b.snap.preheating)
+        assertEquals(2 * 60_000L, b.snap.remainingMs)
+        assertTrue(b.events.any { it.type == EventType.PHASE_CHANGED })
+        assertTrue(b.c.skipPreheat().has("no_preheat"))
+        b.step(1_000)
+        assertEquals(Operation.STEAM.wire, b.lastOp())
+        assertTrue(b.snap.remainingMs < 2 * 60_000L)
+        b.step(2 * 60_000L + 3_000)
+        assertEquals(JobState.FINISHED.name, b.snap.jobState)
+        assertTrue(b.c.skipPreheat().has("no_preheat"))
+    }
+
+    @Test fun lidOpenDuringPreheatPausesAndResumingContinuesThePreheat() {
+        val b = preheatBench(60_000)
+        b.step(30_000)
+        b.board.lidOpen = true
+        b.step(500)
+        assertEquals(JobState.PAUSED.name, b.snap.jobState)
+        assertTrue(b.snap.preheating)
+        val heated = b.snap.preheatElapsedMs
+        assertTrue(heated >= 30_000)
+        b.step(5_000)
+        assertEquals(heated, b.snap.preheatElapsedMs)
+        b.board.lidOpen = false
+        b.step(500)
+        assertTrue(b.c.resume().ok)
+        b.step(3_000)
+        assertEquals(JobState.RUNNING.name, b.snap.jobState)
+        assertTrue(b.snap.preheating)
+        assertEquals(0, b.snap.phaseIndex)
+        assertTrue(b.snap.preheatElapsedMs > heated)
+        assertEquals(60_000L, b.snap.remainingMs)
+        // Passer pendant une pause : la cuisson partira à la reprise, entière.
+        b.c.pause()
+        assertTrue(b.c.skipPreheat().ok)
+        assertFalse(b.snap.preheating)
+        assertTrue(b.c.resume().ok)
+        b.step(3_000)
+        assertEquals(1, b.snap.phaseIndex)
+        assertTrue(b.snap.remainingMs > 56_000)
+        // Arrêt : comme toute vapeur.
+        b.c.stop()
+        assertEquals(JobState.ABORTED.name, b.snap.jobState)
+    }
+
+    @Test fun stopDuringPreheatAbortsLikeAnyJob() {
+        val b = preheatBench(60_000)
+        b.c.stop()
+        assertEquals(JobState.ABORTED.name, b.snap.jobState)
+        assertFalse(b.snap.preheating)
+        b.step(1_000)
+        assertEquals(Operation.STOP.wire, b.lastOp())
+    }
+
+    @Test fun preheatIgnoresATemperatureMeasuredBeforeItStarted() {
+        // Bol déjà bouillant juste avant le démarrage : seule une mesure reçue après le début de la
+        // phase compte ; une mesure plus ancienne (même très chaude) ne la termine pas.
+        val b = Bench().ready()
+        b.board.measuredC = 100
+        b.step(500)
+        assertTrue(b.c.startJob(Programs.steam(60_000, preheat = true)).ok)
+        // Le préchauffage commence pendant un tick : la réponse à cette trame n'est pas livrée.
+        var n = 0
+        while (n++ < 100) {
+            b.clock.now += 100
+            val frame = b.c.tick()
+            if (b.c.snapshot().jobState == JobState.RUNNING.name) break
+            for (r in b.board.feed(frame)) b.c.onBytes(r)
+        }
+        assertTrue(b.snap.preheating)
+        // Plus aucune réponse (moins longtemps que la perte de liaison) : la mesure à 100 °C est antérieure.
+        repeat(5) { b.clock.now += 100; b.c.tick() }
+        assertTrue(b.snap.preheating)
+        assertEquals(60_000L, b.snap.remainingMs)
+        // Une mesure reçue après le début du préchauffage, elle, le termine.
+        b.step(200)
+        assertFalse(b.snap.preheating)
+        assertFalse(b.snap.hasFault)
+    }
+
+    @Test fun steamPreheatDisabledIsTheSinglePhaseOfBefore() {
+        val plain = Programs.steam(60_000)
+        assertEquals(1, plain.phases.size)
+        assertFalse(plain.phases.single().preheat)
+        assertEquals(plain, Programs.steam(60_000, preheat = false))
+        // Seule une vapeur prend un préchauffage, une seule fois.
+        val manual = Programs.manual(0, 17, Direction.CLOCKWISE, 60_000)
+        assertEquals(manual, Programs.withSteamPreheat(manual))
+        val pre = Programs.steam(60_000, preheat = true)
+        assertEquals(pre, Programs.withSteamPreheat(pre))
+        assertEquals(60_000L, pre.totalMs)
+        // Un préchauffage ailleurs qu'en tête d'une vapeur, ou plus long que 10 min, est refusé.
+        val p0 = pre.phases[0]
+        assertTrue(SafetyPolicy.checkJob(pre.copy(phases = listOf(pre.phases[1], p0)), null).any { it.code == "program" })
+        assertTrue(SafetyPolicy.checkJob(pre.copy(phases = listOf(p0.copy(durationMs = Limits.MAX_MS_STEAM_PREHEAT + 1), pre.phases[1])), null)
+            .any { it.code == "program" })
+        assertTrue(SafetyPolicy.checkJob(pre.copy(kind = JobKind.MANUAL), null).any { it.code == "program" })
+        assertTrue(SafetyPolicy.checkJob(Programs.manual(0, 17, Direction.CLOCKWISE, 60_000).let {
+            it.copy(phases = listOf(it.phases[0].copy(untilMeasuredC = 95))) }, null).any { it.code == "program" })
+
+        val b = Bench().ready()
+        b.board.measuredC = 30
+        assertTrue(b.c.startJob(plain).ok)
+        b.step(3_000)
+        assertFalse(b.snap.preheating)
+        assertEquals(1, b.snap.phaseCount)
+        assertTrue(b.snap.remainingMs < 60_000L)
+        b.step(60_000)
+        assertEquals(JobState.FINISHED.name, b.snap.jobState)
+    }
+
+    @Test fun smartSteamIgnoresThePreheat() {
+        // Smart : forSmart garde une seule trame, le programme vapeur de la base, durée inchangée.
+        val pre = Programs.steam(60_000, preheat = true)
+        assertEquals(Programs.forSmart(Programs.steam(60_000)), Programs.forSmart(pre))
+        fun frames(spec: JobSpec): List<List<Byte>> {
+            val b = SmartBench().ready()
+            assertTrue(b.c.startJob(spec).ok)
+            b.step(3_000)
+            assertFalse(b.snap.preheating)
+            assertEquals(1, b.snap.phaseCount)
+            b.step(60_000)
+            assertEquals(JobState.FINISHED.name, b.snap.jobState)
+            return b.raw.map { it.toList() }
+        }
+        assertEquals(frames(Programs.steam(60_000)), frames(pre))
     }
 }

@@ -13,6 +13,7 @@ import app.toque.core.protocol.Direction
 import app.toque.machine.MachineService
 import app.toque.ui.MainActivity
 import app.toque.ui.Ui
+import app.toque.core.ring.Rgb
 import app.toque.ui.screens.HomeScreen
 import app.toque.ui.screens.SettingsScreen
 import org.junit.After
@@ -175,6 +176,163 @@ class PhoneSetsAppearanceTest {
         assertEquals(wheel, Ui.ACCENT)
         assertTrue(activity.current is HomeScreen)
         waitFor("couleur vue du téléphone") { offMain { phone.state() }.robot.accent == hex }
+    }
+
+    @Test fun accentOnlyPhoneChangesKeepNamedThemeAcrossRecreation() {
+        val phone = start()
+        val prefs = app().prefs
+        prefs.selectTheme("christmas")
+        Ui.applyPreferences(prefs)
+        assertTrue(offMain { phone.setAppearance("#4FC3F7", null) }.ok)
+        idle(3)
+        assertEquals("christmas", prefs.themeId)
+        assertEquals("christmas", Ui.theme.id)
+        assertEquals(0xFF4FC3F7.toInt(), Ui.ACCENT)
+        assertTrue(activity.current is HomeScreen)
+        // The unchanged legacy wire contract reports named dark palettes as dark.
+        waitFor("named palette appearance") { offMain { phone.state() }.robot.accent == "#4FC3F7" }
+        assertEquals("dark", offMain { phone.state() }.robot.theme)
+        assertTrue(offMain { phone.setAppearance(null, "light") }.ok)
+        idle(3)
+        assertEquals("light", prefs.themeId)
+        assertEquals(0xFF4FC3F7.toInt(), Ui.ACCENT)
+    }
+
+    @Test fun phoneChangesWithoutActivityRestoreTheNamedPalette() {
+        val phone = start()
+        val prefs = app().prefs
+        prefs.selectTheme("christmas")
+        Ui.applyPreferences(prefs)
+        activityController!!.pause().stop().destroy()
+        activityController = null
+        assertTrue(offMain { phone.setAppearance("#4FC3F7", null) }.ok)
+        idle(3)
+        assertEquals("christmas", prefs.themeId)
+        assertEquals("christmas", Ui.theme.id)
+        assertEquals(0xFF4FC3F7.toInt(), Ui.ACCENT)
+    }
+
+    /** Exercise the real local selection/recreation path before inspecting the legacy HTTP view. */
+    private fun selectLocally(id: String) {
+        activity.applyTheme(id)
+        idle(3)
+        activity.home()
+        idle(2)
+    }
+
+    private fun setRingOverrides() {
+        app().prefs.apply {
+            knobColours = false
+            ringLevel = 2
+            ringStandbyLevel = 1
+            ringTint = "custom"
+            ringCustom = Rgb(20, 30, 40)
+            ringStandbyTint = "pink"
+        }
+    }
+
+    @Test fun everyPaletteReportsLegacyLookAndEchoingItDoesNothing() {
+        val phone = start()
+        setRingOverrides()
+        val ring = app().prefs.ring
+        for (theme in Ui.themes) {
+            selectLocally(theme.id)
+            val hex = String.format("#%06X", Ui.ACCENT and 0xFFFFFF)
+            val legacy = if (theme.light) "light" else "dark"
+            waitFor("palette published") { offMain { phone.state() }.robot.let { it.theme == legacy && it.accent == hex } }
+            assertTrue(offMain { phone.state() }.robot.anyAccent)
+            val before = activity
+            val entries = offMain { phone.journal(0, 50) }.entries.count { it.kind == "appearance" }
+            assertTrue(offMain { phone.setAppearance(hex, legacy) }.ok)
+            idle(3)
+            assertSame(before, activity)
+            assertEquals(theme.id, app().prefs.themeId)
+            assertEquals(0, app().prefs.accentColor)
+            assertEquals(ring, app().prefs.ring)
+            assertEquals(entries, offMain { phone.journal(0, 50) }.entries.count { it.kind == "appearance" })
+        }
+    }
+
+    @Test fun modeEchoAlongsideNewAccentKeepsNamedThemeAndRingOverrides() {
+        val phone = start()
+        setRingOverrides()
+        val ring = app().prefs.ring
+        for (id in listOf("flat-dark", "christmas", "soft-classic")) {
+            selectLocally(id)
+            val legacy = if (Ui.light) "light" else "dark"
+            assertTrue(offMain { phone.setAppearance("#4FC3F7", legacy) }.ok)
+            idle(3)
+            assertEquals(id, app().prefs.themeId)
+            assertEquals(id, Ui.theme.id)
+            assertEquals(0xFF4FC3F7.toInt(), Ui.ACCENT)
+            assertEquals(ring, app().prefs.ring)
+            assertTrue(activity.current is HomeScreen)
+        }
+    }
+
+    /** Both app paths must preserve explicit overrides during actual legacy mode transitions. */
+    private fun legacyRoundTrip(withoutActivity: Boolean) {
+        val phone = start()
+        selectLocally("christmas")
+        setRingOverrides()
+        app().prefs.accentColor = 0xFF4FC3F7.toInt()
+        Ui.applyPreferences(app().prefs)
+        app().companion!!.refreshRobot()
+        val ring = app().prefs.ring
+        if (withoutActivity) {
+            activityController!!.pause().stop().destroy()
+            activityController = null
+        }
+        for ((legacy, id) in listOf("light" to "light", "dark" to "original")) {
+            assertTrue(offMain { phone.setAppearance(null, legacy) }.ok)
+            idle(3)
+            assertEquals(id, app().prefs.themeId)
+            assertEquals(id, Ui.theme.id)
+            assertEquals(0xFF4FC3F7.toInt(), Ui.ACCENT)
+            assertEquals(0xFF4FC3F7.toInt(), app().prefs.accentColor)
+            assertEquals(ring, app().prefs.ring)
+            waitFor("legacy mode published") { offMain { phone.state() }.robot.let { it.theme == legacy && it.accent == "#4FC3F7" } }
+        }
+    }
+
+    @Test fun legacyModeRoundTripKeepsOverridesWithActivity() = legacyRoundTrip(false)
+    @Test fun legacyModeRoundTripKeepsOverridesWithoutActivity() = legacyRoundTrip(true)
+
+    @Test fun legacyModeChangeUsesNewDefaultWhenNoAccentWasChosen() {
+        val phone = start()
+        selectLocally("christmas")
+        assertEquals(0, app().prefs.accentColor)
+        assertTrue(offMain { phone.setAppearance(null, "light") }.ok)
+        idle(3)
+        assertEquals("light", Ui.theme.id)
+        assertEquals(0, app().prefs.accentColor)
+        assertEquals(Ui.theme.accent, Ui.ACCENT)
+    }
+
+    @Test fun namedIdsAreRejectedAndBusyRefusalKeepsTheNamedAppearance() {
+        val phone = start()
+        selectLocally("christmas")
+        setRingOverrides()
+        val prefs = app().getSharedPreferences("toque", android.content.Context.MODE_PRIVATE)
+        val before = prefs.all
+        val sameActivity = activity
+        for (id in listOf("christmas", "flat-dark", "unknown")) {
+            try {
+                offMain { phone.setAppearance("#4FC3F7", id) }
+                fail("named ID accepted on legacy route")
+            } catch (e: CompanionException) {
+                assertEquals(400, e.status)
+                assertEquals("bad_request", e.error.code)
+            }
+        }
+        activity.push(SettingsScreen(activity))
+        idle(2)
+        assertTrue(refused(phone, "#4FC3F7", "light").startsWith("busy"))
+        assertEquals(before, prefs.all)
+        assertSame(sameActivity, activity)
+        assertEquals("christmas", Ui.theme.id)
+        assertEquals(Ui.theme.accent, Ui.ACCENT)
+        assertFalse(offMain { phone.journal(0, 50) }.entries.any { it.kind == "appearance" })
     }
 
     @Test fun aBusyRobotRefusesAndKeepsWhatItShows() {

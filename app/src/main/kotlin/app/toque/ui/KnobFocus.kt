@@ -90,8 +90,9 @@ class KnobFocus(private val host: View, private val slots: Slots) {
         const val IDLE_MS = 10_000L
 
         /** Cadre de la couleur d'accent par-dessus la vue (son fond ne change pas), aux coins arrondis de [radius]. */
-        fun frame(v: View, on: Boolean, radius: Float) {
-            v.foreground = if (on) Ui.round(0, radius, Ui.ACCENT, 3f) else null
+        /** [lit] : la vue est déjà de la couleur d'accent (pastille allumée), le cadre prend celle de son texte pour se voir. */
+        fun frame(v: View, on: Boolean, radius: Float, lit: Boolean = false) {
+            v.foreground = if (on) Ui.round(0, radius, if (lit) Ui.ON_ACCENT else Ui.ACCENT, 3f) else null
         }
     }
 }

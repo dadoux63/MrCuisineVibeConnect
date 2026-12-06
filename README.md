@@ -148,7 +148,8 @@ distributions not tested yet.
 
 - **Dark night-blue interface** designed for the robot's 7" screen and rotary knob, and smooth on its
   original tablet (1 GB RAM, Android 6): no heavy libraries, downsampled images, recycled views.
-  Ten accent colours, a colour wheel for any other readable one, and a light theme in *Settings › Screen*.
+  Ten accent colours, a colour wheel for any other readable one, and named themes in *Settings › Screen*:
+  Toque Original (night blue), Light, Flat Dark, Christmas, and Soft Classic (raised buttons, like the stock app).
 - **One app, several robots**: each robot has its profile (port, protocol, programs, temperatures)
   and only shows the programs and recipes it can make. On the **Smart**: manual cooking with its 21
   temperatures (40 °C included), Knead, Steam, Sauté, Turbo, cleaning, and the Smart programs (blend,
@@ -183,7 +184,10 @@ distributions not tested yet.
   between (rinsing, blending at several speeds…) start together with a single tap: the blade goes
   straight from one speed and temperature to the next without stopping. Recipe steps that use the
   site's **progressive speed ramp** become one machine step per stage. A recipe in progress shows
-  on the home screen and can be **abandoned** there (✕), except while a program is running.
+  on the home screen and can be **abandoned** there (✕), except while a program is running. Every
+  step has a **Manual cooking** button (for a step without a recognised setting): Back returns to the
+  same step. Tapping a recipe's photo shows it full screen. In the recipe list, the knob first
+  scrolls; a press frames a recipe, a long press goes back to scrolling.
 - **Your own notes and quantities**: a free note on each recipe, and tapping an ingredient's
   quantity changes it (1000 g of water → 800 g); the weighings and mentions in the steps that use
   it follow in proportion (numeric keypad, fractions included). Favourites, notes and adjusted quantities follow the recipe when a sync
@@ -208,7 +212,14 @@ distributions not tested yet.
 - **Manual cooking**, **Knead / Steam / Sauté / Cleaning** programs, **Turbo**, **scale**. Cleaning:
   1 L of hot water and a drop of washing-up liquid, speed rising from 4 to 10, no heat. Manual
   cooking can also **heat without stirring**: with a temperature set (120 °C at most), the speed
-  goes down to 0.
+  goes down to 0. The knob's time step follows Toque (5 s, 30 s, 1 min), the stock app (1 s, 10 s,
+  30 s, 1 min) or a fine one (*Settings › Knob and sounds › Time step*). Toque can open straight on
+  manual cooking, like the stock app (*Settings › Screen › Startup*), which has a Scale button; after a
+  cooking, OK can put back the opening setting (*Settings › Cooking › Manual cooking*, off by default).
+  On the Connect, **steaming starts with a preheat**, like the stock app: its time only counts once
+  the water boils (95 °C measured, 10 min at most), the bowl temperature shows meanwhile, and the
+  preheat can be skipped (*Skip preheat*) or turned off (*Settings › Cooking*). The Programs screen
+  shows the programs you choose, in your order (▲ ▼, *Settings › Cooking › Programs*).
 - **Offline**: everything works without a network (no more "server unreachable" at startup).
 - **Always the right time**: the time zone comes from the Internet connection and the time from
   the network (the robot has no clock battery). Right after power-on, the clock is set from the
@@ -229,6 +240,10 @@ distributions not tested yet.
   sensor* fixes it.
 - **Made for a robot without Android buttons**: Toque opens at startup, and a **Back to Toque**
   button stays on top of the stock app when you open it.
+- **ADB over Wi-Fi on demand**: *Settings › Advanced › ADB over Wi-Fi* turns it on or off from the
+  robot's screen, with no cable or PC, and shows the address to type (`adb connect <IP>:5555`). Off by
+  default and after every restart. Home Wi-Fi only: a computer whose ADB key is saved can do anything on the
+  robot, and an unknown computer brings up *Allow USB debugging?* on the robot's screen (refuse it if it is not yours).
 - **Updates from GitHub**: *Settings › Updates* checks this repository's
   [Releases](https://github.com/Wuki60/MrCuisineVibeConnect/releases) and installs the new version
   (silently on a rooted robot, then Toque restarts). Refused while a program is running. Recent
@@ -236,6 +251,23 @@ distributions not tested yet.
   Google) are bundled, so downloads over HTTPS work on the robot. When a new version is out, Toque
   says so when it starts or wakes from standby (at most every few hours, never during a program);
   "Later" waits until the next day.
+
+## Network: what Toque contacts
+
+Toque works without the Internet: manual cooking, programs and the recipes already on the robot need
+nothing. For a robot on a restricted network (#59), these are the addresses it contacts and what stops
+if you block them. The phones (Toque Compagnon) only use the local network: port 8088, and mDNS
+`_toque._tcp` to find the robot.
+
+| Address | What for | If blocked |
+|---|---|---|
+| `mc-api.tecpal.com` | Lidl recipes (catalogue, night sync) | No new Lidl recipes; those already on the robot stay |
+| `mc-web-content-cdn.tecpal.com` (served by `mc-recipe-prod.b-cdn.net`, whose addresses change at almost every DNS lookup) | Photos of the Lidl recipes | Recipes without photos |
+| `toqueapp.org`, `www.toqueapp.org` | Community recipes, linking a toqueapp.org account, favourites | No community recipes, no account |
+| `api.github.com`, `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com` | Updates (*Settings › Updates*) | No update offered; install a new version from a PC |
+| `ipwho.is`, `get.geojs.io`, `ipapi.co`, `ip-api.com` (tried in turn) | Automatic time zone, from the Internet address | Choose the time zone by hand (*Settings › Language and time*): Toque then contacts none of them |
+| Android's time server (NTP), then `connectivitycheck.gstatic.com` and `ip-api.com` over plain HTTP | The clock: the robot has no clock battery and starts in 2010; until the clock is right, HTTPS addresses are refused | Point Android to a time server you allow: `adb shell settings put global ntp_server <your router>`, then restart the robot |
+| Your Mealie server, if you set one | Mealie recipes | No Mealie recipes |
 
 ## Safety: what changes compared to the stock app
 
@@ -345,17 +377,19 @@ already stored for git).
 - MediaTek download mode on macOS: [mtkclient](https://github.com/bkerler/mtkclient) (GPLv3, downloaded by `prepare`, not included; `prepare` applies `tools/setup/mtkclient-macos-serial.patch`).
 - Contributions: @pierok13 (standby, notes and quantities, speed stages, sounds, recent recipes,
   Android 6 roots, bowl sensor), @lucasbraud, @OUTSIDE2k8 (Spanish), @Locodice67 (German, clock at start, install
-  script), @baptiste-gislot, @florentdestremau (rotary knob), @maximehuran (knob light in standby),
+  script, open on manual cooking, root at every start), @baptiste-gislot, @florentdestremau (rotary knob), @maximehuran (knob light in standby),
   @badrbelhaj1 (Toque Compagnon, the phone app and its robot side, Magisk at restart, SKMC 1100 A1
   TWRP, heat without stirring, settings menu, recipe filters and sort, recipe list ready in a second,
   kitchen timers, colour wheel, knob ring colours, startup screen, fast serial port check, install
-  checks, interface fixes),
+  checks, interface fixes, deep sleep told to phones),
   @meuca1 (Catalan), @Flav974 (Smart port: protocol, programs, captures), @Tidusneo24150 (Camybrith
   Cooking: Smart temperature ranges and recipe modes, review on a real Smart), @pierrearnou (accent
   colours, switches), @oscarsanchezdm (recipe language, light theme), @phanex (Ukrainian, search in
-  any alphabet, scale stability, weighing history), @McSoda (robot tests and fixes, motor loop
+  any alphabet, scale stability, weighing history, step buttons, knob in the recipe list), @McSoda (robot tests and fixes, motor loop
   watchdog), @julienperrault and @flexbox (macOS install scripts, mtkclient serial fixes and TWRP
-  flasher), and everyone who tested their robot and reported bugs.
+  flasher; ADB over Wi-Fi by @julienperrault), @thomasbonr (steam preheat), @captn3m0du74 (bowl
+  temperature during the preheat), @Jhacarreiro (unattended recipe send), @dadoux63 (time steps),
+  @jer602160 (full-screen recipe photo), @djspoko (program order), @ltorrecilla (named themes), and everyone who tested their robot and reported bugs.
 
 MIT License. This repository contains no Lidl recipes, images or code: each robot downloads the
 recipes itself from monsieur-cuisine.com, for its owner's personal use.

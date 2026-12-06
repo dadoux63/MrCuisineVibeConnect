@@ -73,6 +73,9 @@ class RecipeScreen(a: MainActivity, val recipe: Recipe) : Screen(a) {
                 outline.setRoundRect(0, 0, view.width, view.height, Ui.uf(24f))
         }
         ImageLoader.load(img, a.app.recipes.imageFile(recipe.image), Ui.u(420))
+        // Toucher la photo l'affiche en grand ; toucher n'importe où la referme.
+        val photoFile = a.app.recipes.imageFile(recipe.image)
+        if (photoFile != null && photoFile.exists()) header.setOnClickListener { showPhoto(photoFile) }
         header.addView(receivedBadge, Ui.flp(Ui.WRAP, Ui.WRAP, Gravity.TOP or Gravity.START).apply {
             leftMargin = Ui.u(10); topMargin = Ui.u(10)
         })
@@ -634,10 +637,10 @@ class RecipeScreen(a: MainActivity, val recipe: Recipe) : Screen(a) {
         s.machine?.let { m ->
             val ok = m.valid
             chips.addView(Ui.chip(c, m.summary, if (ok) Icon.Kind.POT else Icon.Kind.WARNING,
-                if (ok) Ui.ACCENT_INK else Ui.WARN, if (ok) Ui.ACCENT_DIM else 0x33FFC14D, 15f), Ui.lp(Ui.WRAP, Ui.WRAP, r = 8))
+                if (ok) Ui.ACCENT_INK else Ui.WARN, if (ok) Ui.ACCENT_DIM else Ui.WARN_DIM, 15f), Ui.lp(Ui.WRAP, Ui.WRAP, r = 8))
         }
         if (own != null && !own.trusted && s.machine != null) {
-            chips.addView(Ui.chip(c, tr("Du téléphone : à vérifier"), Icon.Kind.PHONE, Ui.WARN, 0x33FFC14D, 15f))
+            chips.addView(Ui.chip(c, tr("Du téléphone : à vérifier"), Icon.Kind.PHONE, Ui.WARN, Ui.WARN_DIM, 15f))
         } else if (own != null) {
             chips.addView(Ui.chip(c, if (s.machine == null) tr("Mon réglage : sans le robot") else tr("Mon réglage"), Icon.Kind.EDIT,
                 Ui.ACCENT_INK, Ui.SURFACE2, 15f))
@@ -656,6 +659,20 @@ class RecipeScreen(a: MainActivity, val recipe: Recipe) : Screen(a) {
             row.setOnClickListener { editStepSetting(i) }
         }
         return row
+    }
+
+    /** Photo de la recette en grand (entière, sans recadrage) dans une fenêtre qui se referme d'un toucher. */
+    private fun showPhoto(file: java.io.File) {
+        val big = ImageView(c).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            adjustViewBounds = true
+            maxHeight = (a.overlayRoom() - Ui.u(48)).coerceAtLeast(Ui.u(200))
+        }
+        ImageLoader.load(big, file, Ui.u(900))
+        val card = FrameLayout(c)
+        card.addView(big, Ui.flp(Ui.MATCH, Ui.WRAP, Gravity.CENTER))
+        a.showOverlay(card, width = 900)
+        card.setOnClickListener { a.closeOverlay() }
     }
 
     private fun editMine() = a.push(RecipeEditScreen(a, recipe, isNew = false))

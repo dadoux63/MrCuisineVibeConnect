@@ -82,7 +82,9 @@ class ProgramsScreen(a: MainActivity, openOnCleaning: Boolean = false) : Screen(
     private val progs = all.filter { RobotProfiles.active.capabilities.has(it.feature) }.let { shown ->
         // Réglages › Cuisson › Programmes affichés (#130) ; le nettoyage reste là quand on l'ouvre pour lui.
         val hidden = a.prefs.hiddenPrograms
+        val order = features(a.prefs.programOrder)
         shown.filter { it.feature.name !in hidden || (openOnCleaning && it.feature == Feature.CLEANING) }.ifEmpty { shown }
+            .sortedBy { order.indexOf(it.feature) }
     }
     private val cleaning = progs.indexOfFirst { it.feature == Feature.CLEANING }
     private var selected = if (openOnCleaning && cleaning >= 0) cleaning else 0
@@ -100,6 +102,16 @@ class ProgramsScreen(a: MainActivity, openOnCleaning: Boolean = false) : Screen(
         )
 
         fun features(): List<Feature> = ORDER.filter { RobotProfiles.active.capabilities.has(it) }
+
+        /**
+         * Les programmes du robot dans l'ordre choisi (Réglages › Cuisson et balance) : d'abord ceux de [saved],
+         * puis les autres (nouveaux, ou d'un autre robot) à la fin, dans l'ordre d'origine. Un nom inconnu est ignoré.
+         */
+        fun features(saved: List<String>): List<Feature> {
+            val base = features()
+            val chosen = saved.mapNotNull { n -> base.firstOrNull { it.name == n } }.distinct()
+            return chosen + base.filter { it !in chosen }
+        }
     }
 
     override fun build(): View {
@@ -303,7 +315,9 @@ class ProgramsScreen(a: MainActivity, openOnCleaning: Boolean = false) : Screen(
         return true
     }
 
-    fun onKnobDoubleClick(): Boolean {
+    override val wantsKnobLongPress: Boolean get() = true
+
+    override fun onKnobDoubleClick(): Boolean {
         if (!a.snapshot.busy) {
             selected = focusedIndex
             launchSelected()
@@ -312,7 +326,7 @@ class ProgramsScreen(a: MainActivity, openOnCleaning: Boolean = false) : Screen(
         return false
     }
 
-    fun onKnobLongPress(): Boolean {
+    override fun onKnobLongPress(): Boolean {
         if (editing) {
             editing = false
             refresh()

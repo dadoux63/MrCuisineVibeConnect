@@ -8,6 +8,7 @@ import app.toque.core.companion.WaitingRecipe
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /** La recette en attente survit à une relance de l'interface (gardée par l'appli, remise dans le hub). */
@@ -67,5 +68,28 @@ class CompanionWaitingRestoreTest {
         f.hub.restoreWaiting(sample)
         assertEquals("r1", f.hub.waitingRecipe!!.recipeId)
         assertEquals(0, events)
+    }
+
+    @Test fun guardedSendPreservesAnExistingDeliveryAndDoesNotStartCooking() {
+        val f = HubFixture()
+        val t = f.pair()
+        val route = "/api/waiting/if-idle"
+        assertEquals(200, f.req("POST", route, t, mapOf("recipeId" to "r1")).status)
+        assertEquals(409, f.req("POST", route, t, mapOf("recipeId" to "r2")).status)
+        assertEquals("r1", f.hub.waitingRecipe!!.recipeId)
+        assertFalse(f.host.calls.contains("start"))
+        assertEquals(200, f.req("POST", "/api/waiting", t, mapOf("recipeId" to "r2")).status)
+        assertEquals("r2", f.hub.waitingRecipe!!.recipeId)
+    }
+
+    @Test fun guardedSendCanBeRetriedAfterTheRobotFinishesCooking() {
+        val f = HubFixture()
+        val t = f.pair()
+        val route = "/api/waiting/if-idle"
+        f.hub.updateMachine(Snaps.idle().copy(jobActive = true, jobState = "RUNNING"))
+        assertEquals(409, f.req("POST", route, t, mapOf("recipeId" to "r1")).status)
+        assertNull(f.hub.waitingRecipe)
+        f.hub.updateMachine(Snaps.idle())
+        assertEquals(200, f.req("POST", route, t, mapOf("recipeId" to "r1")).status)
     }
 }

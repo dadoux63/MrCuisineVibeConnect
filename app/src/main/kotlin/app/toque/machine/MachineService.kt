@@ -110,6 +110,24 @@ class MachineService : Service() {
         super.onDestroy()
     }
 
+    /**
+     * Une fois par processus, hors du fil principal : le script de démarrage de Magisk est-il celui de
+     * cet APK ? (voir [BootScript] : il redonne le root à Toque à chaque démarrage du robot, #152).
+     */
+    private fun checkBootScript() {
+        if (bootScriptChecked) return
+        bootScriptChecked = true
+        val c = applicationContext
+        Thread({
+            when (BootScript.ensure(c)) {
+                BootScript.Result.WRITTEN -> log.write("machine", "script de démarrage de Magisk mis à jour (${BootScript.PATH})")
+                BootScript.Result.FAILED -> log.write("machine", "script de démarrage de Magisk non écrit (${BootScript.PATH})")
+                BootScript.Result.NO_ROOT -> log.write("machine", "script de démarrage de Magisk non vérifié : root refusé")
+                BootScript.Result.CURRENT, BootScript.Result.NO_MAGISK -> {}
+            }
+        }, "toque-boot-script").start()
+    }
+
     private fun createLoop() {
         loop?.shutdown()
         prefs = Prefs(this) // relit le fichier écrit par l'interface
@@ -142,6 +160,7 @@ class MachineService : Service() {
                 val dev = prefs.serialDevice
                 val vendor = prefs.vendorPackage
                 log.write("machine", "robot : ${robot.displayName} ($dev, ${robot.baud} bauds)")
+                checkBootScript()
                 ({ RootSerialTransport(dev, robot.baud, vendor, robot.extraStopPackages, robot.newCodec()) })
             }
         }
@@ -249,7 +268,8 @@ class MachineService : Service() {
             a.waitingStop == b.waitingStop && a.jobSpeed == b.jobSpeed && a.jobTempLevel == b.jobTempLevel &&
             a.jobTempC == b.jobTempC && a.jobProgram == b.jobProgram && a.jobReverse == b.jobReverse &&
             a.accessory == b.accessory && a.hotBlendConfirmed == b.hotBlendConfirmed &&
-            a.jobFerment == b.jobFerment && a.turboActive == b.turboActive &&
+            a.jobFerment == b.jobFerment && a.preheating == b.preheating && a.preheatElapsedMs == b.preheatElapsedMs &&
+            a.turboActive == b.turboActive &&
             a.wireOperation == b.wireOperation && a.wireSpeed == b.wireSpeed &&
             a.wireTempLevel == b.wireTempLevel && a.invalidFrames == b.invalidFrames
 
@@ -337,6 +357,7 @@ class MachineService : Service() {
                 else l.post { c -> reply(to, id, c.startJob(spec)) }
             }
             Ipc.PAUSE -> l.post { c -> reply(to, id, c.pause()) }
+            Ipc.SKIP_PREHEAT -> l.post { c -> reply(to, id, c.skipPreheat()) }
             Ipc.RESUME -> {
                 val hot = data.getBoolean("hot")
                 l.post { c -> reply(to, id, c.resume(hot)) }
@@ -431,6 +452,9 @@ class MachineService : Service() {
         private const val CHANNEL = "machine"
         /** Valeur du bit « bol » quand le bol est en place sur ce robot (voir MachineController.bowlBitSeated). */
         private const val BOWL_BIT_SEATED = "bowlBitSeated"
+
+        /** Le script de démarrage de Magisk n'est vérifié qu'une fois par processus (pas à chaque reconfiguration). */
+        private var bootScriptChecked = false
 
         fun formatClock(ms: Long): String {
             val s = (ms + 999) / 1000

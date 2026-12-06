@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.ConnectivityManager
+import android.os.SystemClock
 import app.toque.core.i18n.tr
 import app.toque.core.machine.RootShell
 import app.toque.core.time.ZoneLookup
@@ -160,9 +161,15 @@ class TimeSync(private val context: Context, private val prefs: Prefs, private v
         @Volatile private var lastOk = false
         private val lock = Object()
         private var woken = false
+        private val wakeGate = WakeGate()
 
-        /** Relance tout de suite le réglage (le réseau vient de changer). */
+        /**
+         * Relance tout de suite le réglage (le réseau vient de revenir), au plus une fois toutes les
+         * 5 min : sur un réseau qui bloque la géolocalisation, chaque petit changement de réseau
+         * relançait tout depuis 3 s, environ 370 essais en 20 min (#59, Etienne-T).
+         */
         private fun wake() = synchronized(lock) {
+            if (!wakeGate.allow(SystemClock.elapsedRealtime())) return@synchronized
             woken = true
             lock.notifyAll()
         }
@@ -174,12 +181,16 @@ class TimeSync(private val context: Context, private val prefs: Prefs, private v
         fun start(context: Context, prefs: Prefs, log: Logbook) {
             if (started) return
             started = true
-            // Chaque changement de réseau relance le réglage sans attendre le prochain essai, tant
-            // que l'heure n'est pas réglée.
+            // Le réseau qui revient (hors ligne → en ligne) relance le réglage sans attendre le prochain
+            // essai, tant que l'heure n'est pas réglée. Les autres changements de réseau ne relancent rien.
             context.applicationContext.registerReceiver(object : BroadcastReceiver() {
+                private var wasOnline = online(context)
                 override fun onReceive(c: Context, i: Intent) {
+                    val on = online(c)
+                    val back = on && !wasOnline
+                    wasOnline = on
                     if (isInitialStickyBroadcast) return
-                    if (!lastOk || !plausible()) wake()
+                    if (back && (!lastOk || !plausible())) wake()
                 }
             }, @Suppress("DEPRECATION") IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION))
             val t = Thread {
@@ -215,7 +226,9 @@ class TimeSync(private val context: Context, private val prefs: Prefs, private v
                             w
                         }
                         if (network) {
-                            i = 0
+                            // Réseau revenu : les essais suivants repartent d'une minute au plus,
+                            // pas des 3 s du démarrage.
+                            i = minOf(i, retries.indexOf(60_000L))
                             Thread.sleep(2_000) // laisse au Wi-Fi le temps d'obtenir le DNS
                         }
                     } catch (_: InterruptedException) {
@@ -227,5 +240,16 @@ class TimeSync(private val context: Context, private val prefs: Prefs, private v
             t.name = "toque-heure"
             t.start()
         }
+    }
+}
+
+/** Au plus un réveil par le réseau toutes les [everyMs] (horloge monotone, en ms). */
+internal class WakeGate(private val everyMs: Long = 5 * 60_000L) {
+    private var last = Long.MIN_VALUE
+
+    fun allow(nowMs: Long): Boolean {
+        if (last != Long.MIN_VALUE && nowMs - last < everyMs) return false
+        last = nowMs
+        return true
     }
 }

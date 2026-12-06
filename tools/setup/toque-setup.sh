@@ -953,7 +953,8 @@ step_wifi() {
   [ "$check" = 0 ] || fail "Wi-Fi adb does not answer as root yet: unplug and replug the cable, then run 'wifi' again."
   state_set robot-ip "$robot_ip"
   state_set done-wifi "$(now)"
-  ok "ADB over Wi-Fi: $robot_ip:5555 (kept after restarts). Home network only."
+  ok "ADB over Wi-Fi: $robot_ip:5555, until the robot restarts (Toque turns it off at every start). Home network only."
+  human "After a restart of the robot, turn ADB over Wi-Fi on again from its screen before using adb: Toque > Settings > Advanced > ADB over Wi-Fi."
   human "The cable is no longer needed: screw the maintenance cover back on."
 }
 

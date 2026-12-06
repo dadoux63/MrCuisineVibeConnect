@@ -144,6 +144,22 @@ interface CompanionHost {
     fun clear(): CommandResult =
         CommandResult.refuse("unsupported", tr("Le robot ne peut pas fermer le programme terminé"))
 
+    /** L'hôte sait passer le préchauffage de la vapeur ([skipPreheat]). Par défaut : non (hôte plus ancien). */
+    val skipsPreheat: Boolean get() = false
+
+    /**
+     * Mode de la machine, `machine.mode` : `HARDWARE` (vraie base), `DEMO` (base simulée) ou `TWIN` (jumeau
+     * sur le réseau). Vide par défaut : non écrit (hôte plus ancien). Demandé pour Toque2MQTT (#59).
+     */
+    val machineMode: String get() = ""
+
+    /**
+     * Sur le fil principal : MachineClient.skipPreheat, comme le bouton « Passer le préchauffage » du
+     * robot (la cuisson vapeur commence tout de suite, avec toute sa durée). Par défaut : refusé.
+     */
+    fun skipPreheat(): CommandResult =
+        CommandResult.refuse("unsupported", tr("Le robot ne peut pas passer le préchauffage"))
+
     fun catalog(query: CatalogQuery): CatalogPageWire
 
     /** Recette telle qu'elle s'afficherait sur le robot (quantités adaptées comprises), ou null. */

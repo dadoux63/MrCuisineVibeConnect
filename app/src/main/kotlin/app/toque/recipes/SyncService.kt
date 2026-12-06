@@ -10,6 +10,7 @@ import android.os.SystemClock
 import app.toque.Prefs
 import app.toque.TimeSync
 import app.toque.ToqueApp
+import app.toque.adb.AdbWifiJob
 import app.toque.core.recipes.AutoSync
 import app.toque.machine.MachineService
 import app.toque.ui.MainActivity
@@ -106,6 +107,12 @@ class SyncAlarm : BroadcastReceiver() {
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            // ADB par Wi-Fi coupé à chaque démarrage (#63), même sur un robot mis à jour sans repasser par
+            // setup-root.sh (toque-su.sh le fait déjà, s'il est là). Une commande root : hors du fil principal.
+            val pending: PendingResult? = goAsync()
+            AdbWifiJob.resetOnBoot(ToqueApp.of(c).log) { pending?.finish() }
+        }
         SyncService.schedule(c)
         c.startService(Intent(c, MachineService::class.java))
         if (Prefs(c).bootLaunch) {

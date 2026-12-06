@@ -276,6 +276,7 @@ response has `Connection: close`, `Cache-Control: no-store` (images: `private, m
 | POST | `/api/recipes/{id}/steps/{rank}` | yes | the owner's robot setting for one step of a Mealie recipe, without a copy |
 | DELETE | `/api/recipes/{id}/steps/{rank}` | yes | that step back to the recipe's own setting (`?key=`) |
 | POST | `/api/waiting` | yes | send a recipe to the robot (it waits there) |
+| POST | `/api/waiting/if-idle` | yes | send only if there is no waiting recipe or active/suspended cook |
 | DELETE | `/api/waiting` | yes | remove the waiting recipe |
 | POST | `/api/machine/pause` | yes | pause |
 | POST | `/api/machine/resume` | yes | resume (see policy) |
@@ -284,6 +285,7 @@ response has `Connection: close`, `Cache-Control: no-store` (images: `private, m
 | POST | `/api/machine/adjust` | yes | change duration, temperature, speed |
 | POST | `/api/machine/start` | yes | start a manual cooking (see policy) |
 | POST | `/api/machine/clear` | yes | close the ended job shown on the robot (its OK button) |
+| POST | `/api/machine/skip-preheat` | yes | skip the steaming preheat (its « Passer le préchauffage ») |
 | POST | `/api/session/stop` | yes | stop the guided recipe open on the robot (its « Arrêter la recette ») |
 | POST | `/api/robot/appearance` | yes | set the robot's colour and/or theme (Settings › Screen) |
 | POST | `/api/phones/me` | yes | rename this phone (its own name only) |
@@ -293,6 +295,8 @@ Without a valid token every path except the first three answers `401 unauthorize
 paths (an unpaired client cannot even tell which routes exist). `HEAD` is accepted wherever `GET` is.
 Routing works on path segments split **before** percent-decoding: `%2F` stays inside its segment
 (`/api%2Fstate` is not `/api/state`; a recipe id may contain an encoded `/`).
+
+Both waiting routes accept the same recipe ID. Use `POST /api/waiting/if-idle` for unattended sends, such as a scheduled meal plan. It checks and updates the slot in one operation. A `409 waiting_conflict` leaves the waiting recipe and the cooking session intact. The cook still starts the recipe on the robot. Older robots return `404` for this route.
 
 ### GET /api/hello
 
@@ -825,6 +829,16 @@ OK, or an OK after the robot's own, is that refusal and does nothing. Reply `{"o
 sent once a snapshot no longer shows the job (at most 2 s after the robot accepted): the state of that
 revision already has `job` `null`. `504 timeout` / `no_answer` as for the other commands.
 
+### POST /api/machine/skip-preheat
+
+Empty body. Does what « Passer le préchauffage » on the robot does during the preheat of a steaming
+(Connect, `state.job.preheating`): the steaming starts at once, with its whole duration. Allowed from any
+paired phone while a preheat is shown (`state.can.skipPreheat`); otherwise `409 no_preheat`
+(`unsupported` from a robot that cannot do it, `fault` during an alert). The robot re-checks it
+(`MachineController.skipPreheat`) before acting. Reply `{"ok":true,"revision":…}`; `504 timeout` /
+`no_answer` as for the other commands. An older robot answers `401`/`404` for this path and has no
+`can.skipPreheat` (reads as not allowed): show no button.
+
 ### POST /api/session/stop
 
 Empty body. Does what « Arrêter la recette » of the robot's guided-cooking screen does once its dialog is confirmed
@@ -865,6 +879,33 @@ puis réessayez ». Reply `{"ok":true,"revision":…}`; the next state's `robot.
 once the interface is rebuilt. Journal: `appearance` « Apparence changée depuis Téléphone 1 : couleur #4FC3F7, thème
 clair » (no alert). `504 timeout` / `no_answer` as for the other commands. A robot from before this route has no
 `can.setAppearance`: the phone offers nothing; an older phone ignores the flag.
+
+#### Named robot themes and older phones
+
+The robot's local theme IDs do not extend this route or change the wire protocol.
+Light and Soft Classic report `light`; Original, Flat Dark and Christmas report `dark`.
+`robot.accent` is the resolved screen accent, including a palette's default when
+no override is saved. `robot.anyAccent` retains its existing meaning.
+
+| Phone request | Robot behaviour |
+| --- | --- |
+| Echo the reported accent and mode | No rebuild, no appearance journal entry, named theme retained |
+| Change accent only, or change accent while echoing `dark` | Named dark theme retained; only the screen accent override changes |
+| Switch from dark to `light` | Select Light; preserve an explicit screen accent override |
+| Switch from light to `dark` | Select Original; preserve an explicit screen accent override |
+| Send a local ID such as `christmas` or `flat-dark` | `400 bad_request`; no part of the request is applied |
+| Request a change while the interface is busy | Existing `409 busy` rules apply; appearance remains unchanged |
+
+When no accent override exists, a mode transition uses the destination palette's
+default. An unchanged mode is filtered before application, even when an accent
+change accompanies it: `dark` echoed from Christmas does not select Original; `light` echoed from Soft
+Classic does not select Light.
+The same preference rules apply when no activity is open, and the refreshed state
+reports the applied appearance. Explicit ring settings are never rewritten by
+appearance requests; unset decorative tints follow the selected local palette.
+
+Named-theme selection remains on the robot. This compatibility review does not
+claim that an actual released phone APK has been exercised against a physical robot.
 
 ### POST /api/phones/me
 
@@ -974,9 +1015,13 @@ differ, so compute countdowns from the moment the response arrived, not from `se
 | `bowlRemoved` | lid "open" because the bowl is out (not just the lid) |
 | `motorOn`, `heaterOn` | reported by the base |
 | `turbo` | a Turbo press is running |
-| `tempKnown` | the base is measuring the temperature right now. Written only when `false`: absent means `true` (the Connect, an older robot). `false` on the Smart outside a heating (its base measures only while heating, and during a heated job): `tempC` is then not a measurement, do not show it. Read it together with `hasSample` |
-| `weightValid` | `weightG` is a real weighing: link `READY`, a sample, scale state normal, motor and Turbo stopped (with the blade turning, the Connect's base sends 0). Written only when `false`: absent means `true` (or an older robot). Toque 0.12.0 or later |
+| `tempKnown` | the base is measuring the temperature right now. Written only when `false`: absent means `true` (the Connect, an older robot). `false` on the Smart outside a heating (its base measures only while heating, and during a heated job) and on a Connect in deep sleep (`standby`): `tempC` is then not a measurement, do not show it. Read it together with `hasSample` |
+| `weightValid` | `weightG` is a real weighing: link `READY`, a sample, scale state normal, motor and Turbo stopped (with the blade turning, the Connect's base sends 0), base not in deep sleep (`standby`). Written only when `false`: absent means `true` (or an older robot). Toque 0.12.0 or later |
 | `heating` | Toque asks the base to heat right now: a job runs (`RUNNING`, not paused) and its setting has a temperature, no fault. Prefer it to `heaterOn`, which the base also reports during programs that do not heat. Always written by Toque 0.12.0 or later; absent: an older robot, fall back on `heaterOn` |
+| `standby` | the Connect's base is in deep sleep (the robot's setting « Extinction totale »): it has cut its relays and may not answer, and nothing starts until the robot's screen is touched. `link` stays `READY`; the measurements date from before the sleep, so `tempKnown` and `weightValid` are `false`, and `can.start` is refused with the code `standby`. Sleep and wake-up each make a new revision. Written only when `true`: absent means awake, or a robot that does not say it (Toque 0.13.0 has the deep sleep and says nothing here) |
+| `speedLevel` | speed level reported by the base (0 to 10), from the measured blade speed; on a base that does not measure it, the requested speed it echoes. The requested speed stays `job.speed`. A change makes a telemetry revision (like `tempC`). Always written by Toque 0.14.0 or later; absent: an older robot |
+| `rpm` | blade speed measured by the base (rpm), 0 on a base that does not measure it. Read with the state, it makes no revision of its own. Always written by Toque 0.14.0 or later |
+| `mode` | `HARDWARE` (real motor base), `DEMO` (simulated base: nothing turns or heats) or `TWIN` (a twin on the network). Toque 0.14.0 or later; absent: an older robot |
 
 **`job`**
 
@@ -985,7 +1030,8 @@ differ, so compute countdowns from the moment the response arrived, not from `se
 | `kind`, `kindLabel` | `MANUAL`, `KNEAD`, `STEAM`, `TOAST` (`TURBO` never appears as a job) |
 | `label` | job title (recipe title, "Cuisson manuelle", "Nettoyage"…) |
 | `state` | `STARTING`, `RUNNING`, `STOPPING`, `PAUSED`, `FINISHED`, `ABORTED` |
-| `counting` | `state == RUNNING`: extrapolate `remainingMs` locally only then |
+| `counting` | `state == RUNNING` and no steaming preheat: extrapolate `remainingMs` locally only then |
+| `preheating` | `true` during the preheat of a steaming (Connect, setting « Préchauffer avant la cuisson vapeur », on by default): the robot heats with the steaming setting until the bowl reaches boiling (95 °C measured) or 10 min at most, then the steaming duration starts. Meanwhile `remainingMs` is the whole steaming duration and does not count down (`counting` `false`), `elapsedMs` stays 0. Written only when `true`; absent on an older robot (no preheat there). Toque 0.14.0 or later |
 | `endReason` | why it ended ("Terminé", "Arrêté", "Pause trop longue : programme annulé", fault text) |
 | `phaseIndex`, `phaseCount` | current phase; a manual job has 1 phase (only those are adjustable) |
 | `ferment` | `true` for a fermentation (the Connect's Yaourt program): a `MANUAL` job with one phase, blade stopped, lukewarm, that lasts hours (up to 12 h) and is not tuned like a manual cooking; show it as a program. Written only when `true`; absent on an older robot, where such a job is the only `MANUAL` one longer than 99 min |
@@ -1165,8 +1211,9 @@ Each pause, step end and job end appears once. A job end inside a recipe gives `
 | Rename this phone | yes, each phone its own name only (`can.renamePhone`) | the phone is still paired | `bad_request` (400) |
 | Put this phone in read-only | yes, each phone itself only, one way (`POST /api/phones/me/read-only`) | the phone is still paired | |
 | Anything else, from a read-only phone | **never** (`403 read_only`) | the owner gives the controls back on the robot | `read_only` |
+| Skip the steaming preheat | yes, any paired phone (`can.skipPreheat`) | a steaming job is in its preheat (`job.preheating`), no fault; the steaming then runs its whole duration | `no_preheat`, `fault`, `unsupported`, controller codes |
 | Clear an ended job (OK) | yes, any paired phone | the robot shows a job `FINISHED` or `ABORTED` (whoever started or stopped it); only removes it from the display | `nothing_ended` |
-| Start a manual cooking | yes, if the robot's switch « Lancement depuis le téléphone » is on | (1) switch on; (2) link `READY`, a sample, no fault; (3) no job starting, running, stopping or paused, no Turbo (a finished job still shown is fine); (4) no guided recipe open on the robot; (5) lid closed, bowl in place (detected, not removed); (6) settings inside the bounds of the robot's Cuisson manuelle screen; (7) `SafetyPolicy.checkJob` finds no violation, hot blend included. `state.can.start` reflects (1)–(5). | `disabled`, `link`, `fault`, `busy`, `recipe`, `lid`, `bowl`, bounds codes, `hot_blend`, controller codes (`standby`: the Connect is in deep sleep, Toque 0.13.0, until its screen is touched) |
+| Start a manual cooking | yes, if the robot's switch « Lancement depuis le téléphone » is on | (1) switch on; (2) link `READY`, a sample, no fault, base not in deep sleep (`machine.standby`); (3) no job starting, running, stopping or paused, no Turbo (a finished job still shown is fine); (4) no guided recipe open on the robot; (5) lid closed, bowl in place (detected, not removed); (6) settings inside the bounds of the robot's Cuisson manuelle screen; (7) `SafetyPolicy.checkJob` finds no violation, hot blend included. `state.can.start` reflects (1)–(5). | `disabled`, `standby` (the Connect is in deep sleep until its screen is touched; Toque 0.13.0 refuses the start with it and says nothing before, 0.14.0 and later also say it in `can.start` and `machine.standby`), `link`, `fault`, `busy`, `recipe`, `lid`, `bowl`, bounds codes, `hot_blend`, controller codes |
 | Start a recipe, a step, a program | **never** (no endpoint) | | |
 | Turbo, confirm a hot blend, acknowledge a fault, any setting | **never** (no endpoint) | | |
 | Resume after the lid was opened or the bowl removed, or after a safety pause | **never** (refused) | | |

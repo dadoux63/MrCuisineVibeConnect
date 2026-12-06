@@ -14,7 +14,11 @@ Windows), [docs/MACOS.en.md](docs/MACOS.en.md) (Connect, macOS), [docs/LINUX.en.
 
 Toque runs on two Lidl robots that look alike but have different tablets, protocols and install
 procedures. **Before anything else, ask the person to read the model on the label under the robot**
-(it starts with `SKMC` or `SKMS`), and follow the matching line:
+(it starts with `SKMC` or `SKMS`), and follow the matching line.
+
+**Gate: until the person has read the label and you have repeated the model back to them and they
+confirmed it, do nothing else**: no download, no `prepare`, no driver, no script, no prerequisite of
+either robot. On a Smart, an agent once prepared the Connect's files before the label was read (#59).
 
 | Label under the robot | Robot | Tablet | Follow | Toque APK |
 |---|---|---|---|---|
@@ -30,7 +34,9 @@ procedures. **Before anything else, ask the person to read the model on the labe
   `com.tecpal.device.mc30` (Smart). If the label and the tablet disagree, stop and ask.
 - **Never run `tools\setup\toque-setup.ps1` or `tools/setup/toque-setup.sh` on a Smart.** Their
   TWRP, scatter file and partition addresses are the Connect's: written to a Smart, they can leave
-  its tablet unusable.
+  its tablet unusable. One exception, on Windows: `-Step prepare` only downloads (nothing is written
+  to the robot), and its MediaTek driver and SP Flash Tool also work for the Smart (#59). Never use its
+  TWRP or scatter file there.
 - **Each robot has its own APK; never swap them.** The Smart's APK runs in the virtual machine's
   safe mode, which its Android 8.1 needs (its JIT compiler miscompiles some code) and which would make
   a Connect much slower. Once installed, *Settings › Updates* takes the right one by itself.
@@ -121,7 +127,7 @@ A log is kept in `C:\Toque\setup-log.txt`, state in `C:\Toque\state.json`.
 | 7 | `android` | agent + person | Checks Magisk, installs its app; the person taps **Grant** on the robot once. Reads `boot` and `recovery` back and stops if they are not what `flash-root` wrote. |
 | 8 | `install` | agent | Installs Toque and checks that the file on the robot is the one sent, allows it in Magisk, installs the boot script, starts it. |
 | 9 | first run | person | *Which robot is this?*: **Monsieur Cuisine Connect**. Empty bowl: Settings › Advanced › Machine › Real machine › Apply (in demo mode a dot marks *Advanced* in the menu on the left of Settings). Success: badge **not** in demo mode **and** journal line showing the real link, e.g. `liaison ouverte : Base moteur (/dev/ttyMT…)`; then manual cooking 10 s speed 2. |
-| 10 | `wifi` | agent | ADB over Wi-Fi (port 5555), so the cable can go and the cover go back on. |
+| 10 | `wifi` | agent | ADB over Wi-Fi (port 5555), so the cable can go and the cover go back on. Toque turns it off at every restart: after one, *Settings › Advanced › ADB over Wi-Fi* on the robot turns it on again. |
 | 11 | `cleanup` | agent + person | Removes the MediaTek driver; the person can turn memory integrity back on. |
 
 Then: Toque › Settings › Recipes › Lidl › **Sync** (about 15 minutes the first time). The recipe count

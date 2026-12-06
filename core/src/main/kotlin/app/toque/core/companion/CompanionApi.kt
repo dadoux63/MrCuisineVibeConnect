@@ -137,6 +137,7 @@ class CompanionApi(private val hub: CompanionHub) : HttpHandler {
             seg == listOf("session", "stop") && method == "POST" -> refusedOrDone(hub.stopRecipe(phone))
             seg == listOf("robot", "appearance") && method == "POST" -> appearance(request, phone)
             seg == listOf("waiting") && method == "POST" -> sendRecipe(request, phone)
+            seg == listOf("waiting", "if-idle") && method == "POST" -> sendRecipe(request, phone, onlyIfIdle = true)
             seg == listOf("waiting") && method == "DELETE" ->
                 if (hub.removeWaiting(phone)) done() else ApiError.response(409, "no_waiting", tr("Aucune recette en attente"))
             seg == listOf("phones", "me") && method == "POST" -> renameMe(request, phone)
@@ -223,14 +224,20 @@ class CompanionApi(private val hub: CompanionHub) : HttpHandler {
 
     private fun state(r: HttpRequest, phone: Phone): HttpResponse {
         val since = r.query["since"]
+        var me = phone
         if (since != null) {
             val n = since.toLongOrNull() ?: return badParam("since")
             val wait = intParam(r, "wait", 20, 0, hub.limits.maxLongPollMs / 1000) ?: return badParam("wait")
             // quiet=1 : la télémesure seule (température, poids) ne répond pas (téléphone en arrière-plan).
             // replace=1 : cette attente remplace celle que le même téléphone a peut-être laissée en cours.
             hub.awaitChange(n, wait * 1000, r.query["quiet"] == "1", if (r.query["replace"] == "1") phone.id else null)
+            // Pendant l'attente, le robot a pu renommer ce téléphone, le mettre en lecture seule ou le retirer :
+            // la réponse le décrit tel qu'il est maintenant. Avec celui d'avant l'attente, elle porterait la
+            // nouvelle révision et l'ancien « me » et « can », et le téléphone ne les relirait pas avant la suivante.
+            me = hub.pairing.authenticate(bearer(r))
+                ?: return ApiError.response(401, "unauthorized", tr("Ce téléphone n'est pas appairé avec le robot"))
         }
-        return ok(hub.state(phone).toMap())
+        return ok(hub.state(me).toMap())
     }
 
     private fun journal(r: HttpRequest, phone: Phone): HttpResponse {
@@ -445,13 +452,14 @@ class CompanionApi(private val hub: CompanionHub) : HttpHandler {
         return HttpResponse(200, type, img.bytes, mapOf("Cache-Control" to "private, max-age=3600"))
     }
 
-    private fun sendRecipe(r: HttpRequest, phone: Phone): HttpResponse {
+    private fun sendRecipe(r: HttpRequest, phone: Phone, onlyIfIdle: Boolean = false): HttpResponse {
         val (m, err) = body(r)
         if (err != null) return err
         val id = SendRecipeRequest.fromMap(m!!).recipeId
         if (!validId(id)) return ApiError.response(400, "bad_request", "recipeId required")
         val rec = host.recipe(id) ?: return ApiError.response(404, "not_found", tr("Recette introuvable"))
-        hub.sendRecipe(phone, rec)
+        if (!hub.sendRecipe(phone, rec, onlyIfIdle))
+            return ApiError.response(409, "waiting_conflict", tr("Le robot est occupé ou une recette attend déjà"))
         return done()
     }
 
@@ -462,6 +470,7 @@ class CompanionApi(private val hub: CompanionHub) : HttpHandler {
             "stop" -> hub.stop(phone)
             "tare" -> hub.tare(phone)
             "clear" -> hub.clear(phone)
+            "skip-preheat" -> hub.skipPreheat(phone)
             "adjust" -> {
                 val (m, err) = body(r)
                 if (err != null) return err
@@ -498,7 +507,7 @@ class CompanionApi(private val hub: CompanionHub) : HttpHandler {
     }, result.code, result.message)
 
     companion object {
-        val MACHINE = setOf("pause", "resume", "stop", "tare", "adjust", "start", "clear")
+        val MACHINE = setOf("pause", "resume", "stop", "tare", "adjust", "start", "clear", "skip-preheat")
         const val MAX_IMAGE_BYTES = 4 * 1024 * 1024
         val IMAGE_TYPES = setOf("image/jpeg", "image/png", "image/webp")
         private val IPV4 = Regex("^\\d{1,3}(\\.\\d{1,3}){3}$")

@@ -258,6 +258,8 @@ class CompanionClient(
     fun tare(): CommandReply = command("POST", "/api/machine/tare", null)
     /** « OK » : ferme le programme terminé ou arrêté affiché sur le robot (voir state.can.clear). */
     fun clear(): CommandReply = command("POST", "/api/machine/clear", null)
+    /** Passe le préchauffage de la vapeur (robot plus ancien : 404, voir Permissions.skipPreheat). */
+    fun skipPreheat(): CommandReply = command("POST", "/api/machine/skip-preheat", null)
     fun adjust(req: AdjustRequest): CommandReply = command("POST", "/api/machine/adjust", req.toMap())
     /** Lance une cuisson manuelle (seule commande qui démarre quelque chose, voir state.can.start). */
     fun start(req: StartRequest): CommandReply = command("POST", "/api/machine/start", req.toMap())

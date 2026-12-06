@@ -19,6 +19,15 @@ val robolectricJars = tasks.register<Sync>("robolectricJars") {
     into(robolectricDeps)
 }
 
+// Le script de démarrage de Magisk (tools/robot/toque-su.sh) voyage dans l'APK, en assets/robot/ :
+// Toque le remet sur le robot s'il manque ou n'est pas celui-ci (BootScript).
+val robotAssets = layout.buildDirectory.dir("generated/robotAssets")
+val copyRobotAssets = tasks.register<Sync>("copyRobotAssets") {
+    from(rootProject.file("tools/robot/toque-su.sh"))
+    into(robotAssets.map { it.dir("robot") })
+}
+tasks.named("preBuild").configure { dependsOn(copyRobotAssets) }
+
 android {
     namespace = "app.toque"
     compileSdk = 34
@@ -30,8 +39,8 @@ android {
         // Pour publier une mise à jour : augmenter les deux valeurs. Chaque version a deux APK, de la même
         // source : Toque-x.y.z.apk (Connect) et Toque-smart-x.y.z.apk (gradlew -PtoqueSmart=true, Smart).
         // L'outil de mise à jour prend celui de son robot (Releases.parse).
-        versionCode = 31
-        versionName = "0.13.0-ha-ckx-jow.10"
+        versionCode = 32
+        versionName = "0.14.0-ha-ckx-jow.11"
         // APK du Monsieur Cuisine Smart (gradlew -PtoqueSmart=true) : le JIT d'Android 8.1 de sa tablette
         // compile mal certaines expressions Kotlin (portages Flav974 et Camybrith) ; le mode sûr le
         // contourne mais ralentit toute l'appli. Jamais dans l'APK du Connect.
@@ -68,6 +77,7 @@ android {
     }
 
     sourceSets["main"].java.srcDirs("src/main/kotlin")
+    sourceSets["main"].assets.srcDir(robotAssets.get().asFile)
 
     // Captures d'écran des écrans (Robolectric, dessin natif) : app/build/screenshots/. Essais seulement.
     testOptions {
@@ -77,6 +87,8 @@ android {
             test.systemProperty("robolectric.enabledSdks", "34")
             test.systemProperty("robolectric.dependency.dir", robolectricDeps.get().asFile.absolutePath)
             test.systemProperty("toque.screenshots", layout.buildDirectory.dir("screenshots").get().asFile.absolutePath)
+            // Mesures de vitesse (AdbWifiTest) : `-Dtoque.bench=true` sur la ligne de commande de Gradle.
+            providers.systemProperty("toque.bench").orNull?.let { test.systemProperty("toque.bench", it) }
             test.dependsOn(robolectricJars)
             test.maxHeapSize = "2g"
             test.testLogging { events("passed", "skipped", "failed") }

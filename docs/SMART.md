@@ -68,6 +68,10 @@
 
 Prérequis : un Smart **rooté avec Magisk, ADB activé**. Toque n'a pas encore de guide de root pour le
 Smart : suivez celui de [Camybrith Cooking](https://github.com/Tidusneo24150/camybrith-cooking/blob/main/docs/GUIDE.md).
+Sous Windows, le pilote MediaTek et SP Flash Tool que télécharge `tools\setup\toque-setup.ps1 -Step prepare`
+marchent aussi pour le Smart (essayé par un propriétaire, [#59](https://github.com/Wuki60/MrCuisineVibeConnect/issues/59)) :
+cette étape ne fait que télécharger, rien n'est écrit sur le robot. N'utilisez jamais son TWRP ni son fichier
+scatter (ceux du Connect), ni aucune autre étape de ce script sur un Smart.
 
 1. Un autre portage (Camybrith Cooking, Édition Ratatouille) porte le même nom de paquet `app.toque`
    avec une autre signature : **désinstallez-le d'abord** (`adb uninstall app.toque`). Ses réglages et

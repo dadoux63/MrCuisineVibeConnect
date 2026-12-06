@@ -140,6 +140,58 @@ class CompanionDashboardTest {
         assertFalse(f.json(f.req("GET", "/api/state", ro)).let { (it["me"] as Map<*, *>).containsKey("readOnly") })
     }
 
+    /** GET /api/state?since= sur son fil, comme le téléphone qui attend le prochain changement. */
+    private fun waitingState(f: HubFixture, token: String): java.util.concurrent.Future<app.toque.core.companion.HttpResponse> {
+        val before = f.hub.pollsTaken
+        val rev = f.hub.currentRevision
+        val pool = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r).apply { isDaemon = true } }
+        val reply = pool.submit<app.toque.core.companion.HttpResponse> {
+            f.req("GET", "/api/state", token, query = mapOf("since" to rev.toString(), "wait" to "20", "replace" to "1"))
+        }
+        pool.shutdown()
+        val end = System.nanoTime() + 5_000_000_000L
+        while (f.hub.pollsTaken == before && System.nanoTime() < end) Thread.sleep(5)
+        assertEquals("l'attente est inscrite", before + 1, f.hub.pollsTaken)
+        return reply
+    }
+
+    @Test fun aPhoneWaitingForAChangeIsToldAtOnceWhatTheRobotDidToIt() {
+        // La lecture seule : la réponse qui porte la nouvelle révision porte aussi le nouveau « me » et « can ».
+        val f = HubFixture()
+        val t = f.pair()
+        f.hub.updateMachine(Snaps.running())
+        val id = f.hub.pairing.authenticate(t)!!.id
+        var waiting = waitingState(f, t)
+        assertNotNull(f.hub.setPhoneReadOnly(id, true))
+        var s = StateWire.fromMap(f.json(waiting.get(5, java.util.concurrent.TimeUnit.SECONDS)))
+        assertEquals(f.hub.currentRevision, s.revision)
+        assertTrue(s.me.readOnly)
+        assertEquals("read_only", s.can.pause.code)
+
+        // Les commandes rendues, puis un nouveau nom donné sur le robot.
+        waiting = waitingState(f, t)
+        f.hub.setPhoneReadOnly(id, false)
+        s = StateWire.fromMap(f.json(waiting.get(5, java.util.concurrent.TimeUnit.SECONDS)))
+        assertFalse(s.me.readOnly)
+        assertTrue(s.can.pause.allowed)
+        waiting = waitingState(f, t)
+        assertNotNull(f.hub.renamePhone(id, "Cuisine de Léa"))
+        assertEquals("Cuisine de Léa", StateWire.fromMap(f.json(waiting.get(5, java.util.concurrent.TimeUnit.SECONDS))).me.name)
+    }
+
+    @Test fun aPhoneRemovedWhileItWaitsIsAnsweredLikeAnUnknownOne() {
+        val f = HubFixture()
+        val t = f.pair()
+        val id = f.hub.pairing.authenticate(t)!!.id
+        val waiting = waitingState(f, t)
+        assertTrue(f.hub.pairing.remove(id))
+        // Un changement sans rapport met fin à l'attente : plus rien de l'état ne part vers ce téléphone.
+        f.hub.updateMachine(Snaps.running())
+        val r = waiting.get(5, java.util.concurrent.TimeUnit.SECONDS)
+        assertEquals(401, r.status)
+        assertFalse(f.json(r).containsKey("machine"))
+    }
+
     @Test fun aPhoneCanOnlyPutItselfInReadOnly() {
         val f = HubFixture()
         val t = f.pair()

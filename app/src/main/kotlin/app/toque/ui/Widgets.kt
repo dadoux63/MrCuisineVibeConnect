@@ -71,7 +71,9 @@ class ValueCard(c: Context, label: String, icon: Icon.Kind) : LinearLayout(c) {
     }
 
     private fun refreshBg() {
-        background = Ui.round(Ui.SURFACE, 26f, if (isSel) Ui.ACCENT_INK else Ui.STROKE, if (isSel) 2.5f else 1f)
+        background = if (Ui.theme.raisedControls) Ui.reliefSurface(26f, selected = isSel)
+            else Ui.round(Ui.SURFACE, 26f, if (isSel) Ui.ACCENT_INK else Ui.STROKE, if (isSel) 2.5f else 1f)
+        if (Ui.theme.raisedControls) elevation = Ui.uf(Ui.theme.cardElevation)
         iconView.color = if (isSel) Ui.ACCENT_INK else Ui.TEXT2
     }
 

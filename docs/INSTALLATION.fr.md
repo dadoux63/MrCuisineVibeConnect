@@ -103,18 +103,19 @@ erreur peut rendre la tablette du robot inutilisable. Lisez tout avant de commen
 Pour retirer le root : flasher `boot-original.img` dans `boot` avec SP Flash Tool (et
 `recovery-original.img` dans `recovery` pour retirer TWRP).
 
-Facultatif, pour ne plus avoir besoin du câble : activer ADB par Wi-Fi.
+Facultatif, pour ne plus avoir besoin du câble : activer ADB par Wi-Fi, jusqu'au prochain redémarrage du robot.
 
 ```
-adb shell su -c "setprop persist.adb.tcp.port 5555"
-adb reboot
+adb tcpip 5555
 ```
 
-À faire sur le réseau de la maison. Comme l'étape 2.1 a déjà enregistré la clé
-`%USERPROFILE%\.android\adbkey.pub` de votre PC parmi les clés autorisées d'Android, seuls vos
-ordinateurs appairés peuvent s'y connecter et exécuter des commandes (les appareils inconnus sont
-refusés). Une fois activé, vous pouvez débrancher le câble USB et effectuer toutes les étapes et
-mises à jour par Wi-Fi (`tools\install-robot.ps1 -Ip <IP du robot>`).
+Une fois Toque installé, *Réglages › Avancé › ADB par Wi-Fi* sur l'écran du robot l'active ou le coupe
+sans câble ; Toque le coupe à chaque redémarrage (0.14.0 et suivantes) : réactivez-le après. À faire
+seulement sur le réseau de la maison : la clé `%USERPROFILE%\.android\adbkey.pub` de votre PC,
+enregistrée à l'étape 2.1, lui permet n'importe quelle commande sur le robot, et un ordinateur inconnu
+fait apparaître *Autoriser le débogage USB ?* sur l'écran du robot (refusez si ce n'est pas le vôtre).
+Une fois activé, vous pouvez débrancher le câble USB et faire les étapes suivantes et les mises à jour
+par Wi-Fi (`tools\install-robot.ps1 -Ip <IP du robot>`).
 
 ## 3. Installer Toque
 

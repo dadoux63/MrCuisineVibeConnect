@@ -1,10 +1,32 @@
 #!/system/bin/sh
-# Written by Toque (tools/robot/setup-root.sh): allows Toque in Magisk at every start, then opens
-# Toque as soon as Android's home screen starts, without waiting for the boot-completed broadcast
-# (it reaches Toque after about twenty other apps, some seconds after the stock app is on screen).
+# Written by Toque (tools/robot/setup-root.sh, or Toque itself when this file is missing or older):
+# allows Toque in Magisk at every start, then opens Toque as soon as Android's home screen starts,
+# without waiting for the boot-completed broadcast (it reaches Toque after about twenty other apps,
+# some seconds after the stock app is on screen).
 U=$(stat -c %u /data/data/app.toque 2>/dev/null)
 [ -n "$U" ] || exit 0
-magisk --sqlite "REPLACE INTO policies (uid,policy,until,logging,notification) VALUES($U,2,0,0,0)" >/dev/null 2>&1
+# On a slow robot (Android 6), Magisk can still remove app permissions after this script has started,
+# once the package manager is up; a root request of Toque then gets a prompt nobody sees, and its
+# timeout is a refusal (#152, Locodice67). So the rule is written again every 5 s for 2 minutes, in
+# the background. The uid is read again at every start: never one of an app installed since.
+(
+  n=0
+  while [ $n -lt 25 ]; do
+    magisk --sqlite "REPLACE INTO policies (uid,policy,until,logging,notification) VALUES($U,2,0,0,0)" >/dev/null 2>&1
+    n=$((n + 1))
+    [ $n -lt 25 ] && sleep 5
+  done
+) &
+# ADB over Wi-Fi (#63): off after every restart, even if an earlier setup set persist.adb.tcp.port.
+# Already off (the usual case): adbd is not restarted, a USB session is left alone.
+S=$(getprop service.adb.tcp.port)
+T=$(getprop persist.adb.tcp.port)
+if { [ -n "$T" ] && [ "$T" != -1 ]; } || { [ -n "$S" ] && [ "$S" != -1 ]; }; then
+  setprop persist.adb.tcp.port -1
+  setprop service.adb.tcp.port -1
+  stop adbd
+  start adbd
+fi
 P=/data/data/app.toque/shared_prefs/toque.xml
 # Toque's setting "open at start" switched off: leave the stock app alone.
 grep -q 'name="bootLaunch" value="false"' $P 2>/dev/null && exit 0

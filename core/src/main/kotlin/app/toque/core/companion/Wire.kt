@@ -248,12 +248,12 @@ data class MachineWire(
     val turbo: Boolean = false,
     /**
      * La base mesure la température en ce moment. Faux sur le Smart hors chauffe (sa base ne mesure
-     * qu'en chauffant) : [tempC] n'est alors pas une mesure, le téléphone ne l'affiche pas. Toujours vrai
-     * sur le Connect. À lire avec [hasSample]. Écrit seulement quand il est faux : absent = vrai.
+     * qu'en chauffant) et sur un Connect en extinction totale ([standby]) : [tempC] n'est alors pas une
+     * mesure, le téléphone ne l'affiche pas. À lire avec [hasSample]. Écrit seulement quand il est faux : absent = vrai.
      */
     val tempKnown: Boolean = true,
     /**
-     * [weightG] est une vraie pesée : base prête, balance en état normal, moteur et Turbo arrêtés (lame en
+     * [weightG] est une vraie pesée : base prête et éveillée, balance en état normal, moteur et Turbo arrêtés (lame en
      * marche, la base du Connect envoie 0). Écrit seulement quand il est faux : absent = vrai (ou robot plus ancien).
      */
     val weightValid: Boolean = true,
@@ -263,6 +263,22 @@ data class MachineWire(
      * (absent : robot plus ancien, se fier à [heaterOn]).
      */
     val heating: Boolean = false,
+    /**
+     * Extinction totale du Connect : la base dort, rien ne démarre tant que l'écran du robot n'a pas été
+     * touché ([Permissions.start] le dit aussi, code `standby`) ; [tempKnown] et [weightValid] sont alors
+     * faux. Écrit seulement quand il est vrai : absent = base éveillée, ou robot plus ancien, qui ne le dit pas.
+     */
+    val standby: Boolean = false,
+    /**
+     * Niveau de vitesse que la base renvoie (0 à 10), mesuré d'après le régime de la lame ; la vitesse demandée
+     * reste `job.speed`. Sur une base qui ne mesure pas le régime, la vitesse demandée qu'elle renvoie. Toujours
+     * écrit (absent : robot plus ancien).
+     */
+    val speedLevel: Int = 0,
+    /** Régime de la lame mesuré par la base, en tours/min (0 sur une base qui ne le mesure pas). Toujours écrit. */
+    val rpm: Int = 0,
+    /** `HARDWARE`, `DEMO` ou `TWIN` ([CompanionHost.machineMode]). Écrit seulement s'il est connu. */
+    val mode: String = "",
 ) {
     fun toMap(): Map<String, Any?> = linkedMapOf<String, Any?>("link" to link, "linkLabel" to linkLabel, "ready" to ready,
         "faultCode" to faultCode, "faultMessage" to faultMessage, "hasSample" to hasSample, "tempC" to tempC,
@@ -272,6 +288,10 @@ data class MachineWire(
         if (!tempKnown) put("tempKnown", false)
         if (!weightValid) put("weightValid", false)
         put("heating", heating)
+        if (standby) put("standby", true)
+        put("speedLevel", speedLevel)
+        put("rpm", rpm)
+        if (mode.isNotEmpty()) put("mode", mode)
     }
 
     companion object {
@@ -279,7 +299,8 @@ data class MachineWire(
             W.b(m, "ready"), W.s(m, "faultCode"), W.s(m, "faultMessage"), W.b(m, "hasSample"), W.i(m, "tempC"),
             W.i(m, "targetTempC"), W.b(m, "hot"), W.i(m, "weightG"), W.b(m, "scaleStable"), W.b(m, "lidOpen"),
             W.b(m, "bowlDetected"), W.b(m, "bowlRemoved"), W.b(m, "motorOn"), W.b(m, "heaterOn"), W.b(m, "turbo"),
-            m["tempKnown"] as? Boolean ?: true, m["weightValid"] as? Boolean ?: true, W.b(m, "heating"))
+            m["tempKnown"] as? Boolean ?: true, m["weightValid"] as? Boolean ?: true, W.b(m, "heating"), W.b(m, "standby"),
+            W.i(m, "speedLevel"), W.i(m, "rpm"), W.s(m, "mode"))
     }
 }
 
@@ -342,20 +363,26 @@ data class JobWire(
      * pas comme une cuisson manuelle. Le téléphone la montre comme un programme. Écrit seulement quand c'est vrai.
      */
     val ferment: Boolean = false,
+    /**
+     * Vapeur (Connect) : préchauffage en cours, jusqu'à l'ébullition (10 min au plus). [remainingMs] reste la
+     * durée de cuisson entière, qui ne décompte pas encore ([counting] faux). Écrit seulement quand c'est vrai.
+     */
+    val preheating: Boolean = false,
 ) {
     fun toMap(): Map<String, Any?> = linkedMapOf<String, Any?>("kind" to kind, "kindLabel" to kindLabel, "label" to label,
         "state" to state, "counting" to counting, "endReason" to endReason, "phaseIndex" to phaseIndex,
         "phaseCount" to phaseCount, "elapsedMs" to elapsedMs, "totalMs" to totalMs, "remainingMs" to remainingMs,
         "speed" to speed, "tempLevel" to tempLevel, "tempC" to tempC, "reverse" to reverse, "accessory" to accessory,
         "hotBlendConfirmed" to hotBlendConfirmed, "startedAt" to startedAt, "waitingStop" to waitingStop,
-        "pause" to pause?.toMap()).apply { if (ferment) put("ferment", true) }
+        "pause" to pause?.toMap()).apply { if (ferment) put("ferment", true); if (preheating) put("preheating", true) }
 
     companion object {
         fun fromMap(m: Map<String, Any?>) = JobWire(W.s(m, "kind"), W.s(m, "kindLabel"), W.s(m, "label"),
             W.s(m, "state"), W.b(m, "counting"), W.s(m, "endReason"), W.i(m, "phaseIndex"), W.i(m, "phaseCount"),
             W.l(m, "elapsedMs"), W.l(m, "totalMs"), W.l(m, "remainingMs"), W.i(m, "speed"), W.i(m, "tempLevel"),
             W.i(m, "tempC"), W.b(m, "reverse"), W.s(m, "accessory").ifEmpty { "BLADE" }, W.b(m, "hotBlendConfirmed"),
-            W.l(m, "startedAt"), W.b(m, "waitingStop"), W.o(m, "pause")?.let { PauseWire.fromMap(it) }, W.b(m, "ferment"))
+            W.l(m, "startedAt"), W.b(m, "waitingStop"), W.o(m, "pause")?.let { PauseWire.fromMap(it) }, W.b(m, "ferment"),
+            W.b(m, "preheating"))
     }
 }
 
@@ -422,20 +449,25 @@ data class Permissions(
      * plus ancien : refusé (le téléphone ne propose rien de nouveau).
      */
     val ownSettings: Permission = Permission(false),
+    /**
+     * Passer le préchauffage de la vapeur (POST /api/machine/skip-preheat), comme le bouton du robot :
+     * seulement pendant un préchauffage ([JobWire.preheating]). Absent chez un robot plus ancien : refusé.
+     */
+    val skipPreheat: Permission = Permission(false),
 ) {
     fun toMap(): Map<String, Any?> = linkedMapOf("pause" to pause.toMap(), "resume" to resume.toMap(),
         "stop" to stop.toMap(), "adjust" to adjust.toMap(), "tare" to tare.toMap(),
         "sendRecipe" to sendRecipe.toMap(), "removeWaiting" to removeWaiting.toMap(), "start" to start.toMap(),
         "clear" to clear.toMap(), "favorite" to favorite.toMap(), "stopRecipe" to stopRecipe.toMap(),
         "editRecipes" to editRecipes.toMap(), "setAppearance" to setAppearance.toMap(), "renamePhone" to renamePhone.toMap(),
-        "ownSettings" to ownSettings.toMap())
+        "ownSettings" to ownSettings.toMap(), "skipPreheat" to skipPreheat.toMap())
 
     companion object {
         fun fromMap(m: Map<String, Any?>): Permissions {
             fun p(k: String) = W.o(m, k)?.let { Permission.fromMap(it) } ?: Permission(false)
             return Permissions(p("pause"), p("resume"), p("stop"), p("adjust"), p("tare"), p("sendRecipe"), p("removeWaiting"),
                 p("start"), p("clear"), p("favorite"), p("stopRecipe"), p("editRecipes"), p("setAppearance"),
-                p("renamePhone"), p("ownSettings"))
+                p("renamePhone"), p("ownSettings"), p("skipPreheat"))
         }
     }
 }

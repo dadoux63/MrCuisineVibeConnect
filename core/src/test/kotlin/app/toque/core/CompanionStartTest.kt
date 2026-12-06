@@ -253,6 +253,55 @@ class CompanionStartTest {
         assertTrue(t.f.host.calls.isEmpty())
     }
 
+    @Test fun inDeepSleepThePhoneIsToldTheBaseSleepsBeforeItTriesToStart() {
+        val t = Setup()
+        val idle = Snaps.idle().copy(scaleState = "normal", weightG = 250)
+        t.f.hub.updateMachine(idle)
+        var s = t.state()
+        assertFalse(s.machine.standby)
+        assertTrue(s.machine.weightValid)
+        assertTrue(s.can.start.allowed)
+        fun raw() = t.f.json(t.f.req("GET", "/api/state", t.token))["machine"] as Map<*, *>
+        assertFalse("écrit seulement quand la base dort", raw().containsKey("standby"))
+
+        // Extinction totale : une nouvelle révision (le téléphone qui attend l'apprend), et l'état dit tout.
+        val awake = t.f.hub.currentRevision
+        t.f.hub.updateMachine(idle.copy(standby = true))
+        assertTrue(t.f.hub.currentRevision > awake)
+        s = t.state()
+        assertTrue(s.machine.standby)
+        assertEquals(true, raw()["standby"])
+        assertFalse("les mesures datent d'avant la veille", s.machine.weightValid)
+        assertFalse(s.machine.tempKnown)
+        assertFalse(s.can.start.allowed)
+        assertEquals("standby", s.can.start.code)
+        assertEquals("Base en veille : touchez l'écran du robot pour la réveiller", s.can.start.reason)
+        // Le lancement est refusé avec la même raison que celle du contrôleur, sans aller jusqu'à lui.
+        val r = t.start(body())
+        assertEquals(409, r.status)
+        assertEquals("standby", t.error(r).code)
+        assertTrue(t.f.host.calls.isEmpty())
+        // L'interrupteur du robot coupé passe avant : c'est lui qu'il faudrait d'abord changer.
+        t.f.hub.setRemoteStart(false)
+        assertEquals("disabled", t.state().can.start.code)
+        t.f.hub.setRemoteStart(true)
+
+        // Réveillée sur l'écran du robot : le téléphone l'apprend aussi, et peut lancer.
+        val asleep = t.f.hub.currentRevision
+        t.f.hub.updateMachine(idle)
+        assertTrue(t.f.hub.currentRevision > asleep)
+        s = t.state()
+        assertFalse(s.machine.standby)
+        assertTrue(s.machine.weightValid)
+        assertTrue(s.machine.tempKnown)
+        assertTrue(s.can.start.allowed)
+        assertEquals(200, t.start(body()).status)
+    }
+
+    @Test fun anOlderRobotSaysNothingAboutStandby() {
+        assertFalse(app.toque.core.companion.MachineWire.fromMap(mapOf("link" to "READY", "ready" to true)).standby)
+    }
+
     @Test fun anOlderRobotSaysNothingAboutStart() {
         val old = Permissions.fromMap(mapOf("pause" to mapOf("allowed" to true)))
         assertFalse(old.start.allowed)

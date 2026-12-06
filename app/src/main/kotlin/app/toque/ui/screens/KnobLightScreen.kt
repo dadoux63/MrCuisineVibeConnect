@@ -29,6 +29,7 @@ import app.toque.ui.Ui
  */
 class KnobLightScreen(a: MainActivity) : Screen(a) {
     override val title = tr("Lumière de la molette")
+    private lateinit var themeColours: View
     private lateinit var codeHint: TextView
     private lateinit var cards: LinearLayout
     private lateinit var below: TextView
@@ -44,10 +45,19 @@ class KnobLightScreen(a: MainActivity) : Screen(a) {
     override fun build(): View {
         val col = Ui.vertical(c)
         col.setPadding(Ui.u(24), Ui.u(6), Ui.u(24), Ui.u(20))
-        col.addView(Ui.switchRow(c, tr("Couleurs sur la molette"), a.prefs.knobColours) {
+        val header = Ui.horizontal(c)
+        col.addView(header)
+        header.addView(Ui.switchRow(c, tr("Couleurs sur la molette"), a.prefs.knobColours) {
             a.prefs.knobColours = it
             changed()
-        })
+        }, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+        // This opt-in resets only decorative tints; the status switch and brightness stay untouched.
+        themeColours = Ui.button(c, tr("Couleurs du thème"), Ui.Style.SECONDARY, height = 52, textSize = 18f) {
+            a.prefs.resetRingThemeColours()
+            strongest = false
+            changed()
+        }
+        header.addView(themeColours, LinearLayout.LayoutParams(Ui.u(240), Ui.WRAP))
         codeHint = hint(tr("L'anneau de la molette montre l'état du robot : rouge pour un problème, jaune pendant une pause, vert quand c'est à vous, cyan pendant un programme, blanc sinon."))
         col.addView(codeHint, Ui.lp(t = 4))
         cards = Ui.horizontal(c, Gravity.TOP)
@@ -76,6 +86,7 @@ class KnobLightScreen(a: MainActivity) : Screen(a) {
         cards.removeAllViews()
         val s = a.prefs.ring
         val colours = !s.colourCode
+        themeColours.visibility = if (colours) View.VISIBLE else View.GONE
         // Code couleur coupé : son explication laisse la place aux couleurs.
         codeHint.visibility = if (colours) View.GONE else View.VISIBLE
         val custom = colours && (if (selected == Block.ON) s.tint else s.standbyTint) == RingLook.Tint.CUSTOM

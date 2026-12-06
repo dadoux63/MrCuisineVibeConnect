@@ -19,6 +19,7 @@ import app.toque.core.recipes.RecipeSource
 import app.toque.core.recipes.Step
 import app.toque.core.ring.Rgb
 import app.toque.core.ring.RingLook
+import app.toque.core.machine.JobKind
 import app.toque.core.robot.Feature
 import app.toque.core.robot.RobotProfiles
 import app.toque.machine.MachineService
@@ -624,6 +625,71 @@ class KnobLightAndSettingsTest {
             idle(3)
             assertTrue("Nettoyage" in shownTexts())
         } finally {
+            app.prefs.hiddenPrograms = emptySet()
+            app.prefs.robotId = RobotProfiles.MC_CONNECT.id
+            RobotProfiles.active = RobotProfiles.MC_CONNECT
+        }
+    }
+    private fun byDescription(v: View, d: String, out: MutableList<View> = ArrayList()): List<View> {
+        if (v.contentDescription?.toString() == d) out += v
+        if (v is ViewGroup) for (i in 0 until v.childCount) byDescription(v.getChildAt(i), d, out)
+        return out
+    }
+
+    /** L'ordre des programmes : ▲ ▼ dans Réglages › Cuisson et balance, repris par l'écran Programmes. */
+    @Test fun programOrderFollowsTheArrows() {
+        val app = start()
+        fun shownTexts() = texts(activity.window.decorView).filter { shown(it) }.map { it.text.toString() }
+        try {
+            app.prefs.robotId = RobotProfiles.MC_CONNECT.id
+            RobotProfiles.active = RobotProfiles.MC_CONNECT
+            app.prefs.hiddenPrograms = emptySet()
+            app.prefs.programOrder = emptyList()
+            val settings = SettingsScreen(activity)
+            activity.push(settings)
+            idle(3)
+            click(settings.view, "Cuisson et balance")
+            val defaults = ProgramsScreen.features()
+            assertFalse("rien à rétablir", onScreen(settings.pane, "Ordre par défaut"))
+            // Le premier ne monte pas ; le dernier ne descend pas.
+            assertFalse(byDescription(settings.pane, "Monter ${defaults.first().label}").single().isEnabled)
+            assertFalse(byDescription(settings.pane, "Descendre ${defaults.last().label}").single().isEnabled)
+
+            // « Vapeur » (2e) monte : il passe en tête.
+            byDescription(settings.pane, "Monter Vapeur").single().performClick()
+            idle(3)
+            assertEquals(Feature.STEAM.name, app.prefs.programOrder.first())
+            assertTrue(onScreen(settings.pane, "Ordre par défaut"))
+
+            // Un programme masqué se déplace aussi, et reprend sa place une fois affiché.
+            click(settings.pane, Feature.KNEAD.label)
+            byDescription(settings.pane, "Descendre ${Feature.KNEAD.label}").single().performClick()
+            idle(3)
+            assertEquals(listOf(Feature.STEAM, Feature.TOAST, Feature.KNEAD), ProgramsScreen.features(app.prefs.programOrder).take(3))
+
+            activity.push(ProgramsScreen(activity))
+            idle(3)
+            val names = shownTexts()
+            assertFalse("« Pétrir » masqué", JobKind.KNEAD.label in names)
+            assertTrue(names.indexOf("Vapeur") < names.indexOf("Rissoler"))
+            activity.home()
+            idle(2)
+
+            // Programme absent de l'ordre enregistré (nouveau) : à la fin ; nom inconnu : ignoré.
+            val rest = defaults.filter { it != Feature.TOAST }
+            assertEquals(listOf(Feature.TOAST) + rest, ProgramsScreen.features(listOf("NOPE", "TOAST")))
+
+            // Rétablir : l'ordre d'origine revient, le bouton disparaît, les masqués le restent.
+            val back = SettingsScreen(activity)
+            activity.push(back)
+            idle(3)
+            click(back.view, "Cuisson et balance")
+            click(back.pane, "Ordre par défaut")
+            assertTrue(app.prefs.programOrder.isEmpty())
+            assertFalse(onScreen(back.pane, "Ordre par défaut"))
+            assertEquals(setOf("KNEAD"), app.prefs.hiddenPrograms)
+        } finally {
+            app.prefs.programOrder = emptyList()
             app.prefs.hiddenPrograms = emptySet()
             app.prefs.robotId = RobotProfiles.MC_CONNECT.id
             RobotProfiles.active = RobotProfiles.MC_CONNECT

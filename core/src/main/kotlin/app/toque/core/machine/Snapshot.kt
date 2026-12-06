@@ -57,6 +57,12 @@ data class Snapshot(
     val hotBlendConfirmed: Boolean = false,
     /** Fermentation en cours (yaourt) : sa durée maximale est [Limits.MAX_MS_FERMENT], pas 99 min. */
     val jobFerment: Boolean = false,
+    /**
+     * Préchauffage de la vapeur en cours (Connect) : [remainingMs] reste la durée de cuisson entière,
+     * qui partira à sa fin ; [preheatElapsedMs] dit depuis combien de temps il chauffe.
+     */
+    val preheating: Boolean = false,
+    val preheatElapsedMs: Long = 0,
     val turboActive: Boolean = false,
     /** Turbo en cours : ce qu'il reste de l'appui avant son arrêt de lui-même ([Limits.MAX_MS_TURBO_PRESS]) ; 0 sinon. */
     val turboRemainingMs: Long = 0,
@@ -67,6 +73,11 @@ data class Snapshot(
     val txFrames: Long = 0,
     val rxFrames: Long = 0,
     val invalidFrames: Long = 0,
+    /**
+     * Extinction totale : la base a coupé ses relais et ne répond peut-être plus, rien ne démarre tant que
+     * l'écran du robot ne l'a pas réveillée ([MachineController.setStandby]). Les mesures datent d'avant.
+     */
+    val standby: Boolean = false,
 ) {
     val ready: Boolean get() = link == LinkState.READY && faultCode.isEmpty()
     val hasFault: Boolean get() = faultCode.isNotEmpty()
@@ -103,9 +114,10 @@ data class Snapshot(
         "waitingStop" to waitingStop, "jobSpeed" to jobSpeed, "jobTempLevel" to jobTempLevel,
         "jobTempC" to jobTempC, "jobProgram" to jobProgram,
         "jobReverse" to jobReverse, "accessory" to accessory, "hotBlendConfirmed" to hotBlendConfirmed, "jobFerment" to jobFerment,
+        "preheating" to preheating, "preheatElapsedMs" to preheatElapsedMs,
         "turboActive" to turboActive, "turboRemainingMs" to turboRemainingMs, "wireOperation" to wireOperation, "wireSpeed" to wireSpeed,
         "wireTempLevel" to wireTempLevel, "txHex" to txHex, "txFrames" to txFrames,
-        "rxFrames" to rxFrames, "invalidFrames" to invalidFrames,
+        "rxFrames" to rxFrames, "invalidFrames" to invalidFrames, "standby" to standby,
     )
 
     companion object {
@@ -130,10 +142,12 @@ data class Snapshot(
                 waitingStop = b("waitingStop"), jobSpeed = i("jobSpeed"), jobTempLevel = i("jobTempLevel"),
                 jobTempC = i("jobTempC"), jobProgram = s("jobProgram"),
                 jobReverse = b("jobReverse"), accessory = s("accessory").ifEmpty { Accessory.BLADE.name },
-                hotBlendConfirmed = b("hotBlendConfirmed"), jobFerment = b("jobFerment"), turboActive = b("turboActive"),
+                hotBlendConfirmed = b("hotBlendConfirmed"), jobFerment = b("jobFerment"),
+                preheating = b("preheating"), preheatElapsedMs = l("preheatElapsedMs"), turboActive = b("turboActive"),
                 turboRemainingMs = l("turboRemainingMs"),
                 wireOperation = s("wireOperation"), wireSpeed = i("wireSpeed"), wireTempLevel = i("wireTempLevel"),
                 txHex = s("txHex"), txFrames = l("txFrames"), rxFrames = l("rxFrames"), invalidFrames = l("invalidFrames"),
+                standby = b("standby"),
             )
         }
     }

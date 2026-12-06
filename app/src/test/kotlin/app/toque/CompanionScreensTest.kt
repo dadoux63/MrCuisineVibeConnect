@@ -69,6 +69,10 @@ class ScreenshotApp : ToqueApp() {
         Locale.setDefault(Locale.FRANCE)
         // Pas d'écran de démarrage dans les essais d'écran : StartupScreenTest le redemande pour lui.
         Splash.done = true
+        // Aucun essai ne lance `su` sur l'ordinateur : ADB par Wi-Fi répond « pas de root », sauf essai qui le remplace.
+        app.toque.adb.AdbWifi.shell = { _, _ -> app.toque.core.machine.RootShell.Result(-1, "", "pas de su dans les essais") }
+        app.toque.adb.AdbWifi.forget()
+        app.toque.adb.AdbWifiJob.reset()
         super.onCreate()
         // TOQUE_THEME=light dans l'environnement : tous les écrans d'essai sont rendus en thème clair
         // (revue du thème sur chaque écran ; les essais qui comparent des couleurs lisent celles de Ui).

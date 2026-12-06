@@ -901,7 +901,8 @@ function Step-Wifi {
     if ($check -ne "0") { Fail "Wi-Fi adb does not answer as root yet: unplug and replug the cable, then run 'wifi' again." }
     Set-State "robot-ip" $robotIp
     Set-State "done-wifi" (Get-Date).ToString("s")
-    Ok ("ADB over Wi-Fi: ${robotIp}:5555 (kept after restarts). Home network only.")
+    Ok ("ADB over Wi-Fi: ${robotIp}:5555, until the robot restarts (Toque turns it off at every start). Home network only.")
+    Human "After a restart of the robot, turn ADB over Wi-Fi on again from its screen before using adb: Toque > Settings > Advanced > ADB over Wi-Fi."
     Human "The cable is no longer needed: screw the maintenance cover back on."
 }
 
