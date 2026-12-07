@@ -166,6 +166,80 @@ data class ManualSettings(
         else -> Edit(copy(seconds = s))
     }
 
+    /**
+     * Température tapée au pavé ([c] °C, 0 : sans chauffe) : le cran du robot le plus proche sans la dépasser
+     * (au plus la plus haute du robot), puis les mêmes corrections qu'à la molette (vitesse en chauffe, vitesse
+     * sans chauffe, sans mélange, durée à cette vitesse), chacune dite par un message.
+     */
+    fun withTypedCelsius(c: Int): Edit {
+        val msg = ArrayList<String>(3)
+        val steps = listOf(0) + limits.temperaturesC
+        val top = steps.last()
+        val chosen = when {
+            c > top -> { msg += tr("Température %d °C maximum", top); top }
+            else -> steps.last { it <= c }
+        }
+        if (c in 1..top && chosen != c) msg += if (chosen == 0) tr("Sous %d °C, pas de chauffe", steps[1])
+            else tr("Ramenée à %d °C, le cran du robot juste en dessous", chosen)
+        var out = withCelsius(chosen)
+        if (out.tempLevel > 0 && out.speed > limits.maxSpeedHeated) {
+            out = out.copy(speed = limits.maxSpeedHeated)
+            msg += tr("En chauffe, vitesse %d maximum", limits.maxSpeedHeated)
+        }
+        if (out.tempLevel == 0 && out.speed == 0) {
+            out = out.copy(speed = 1)
+            msg += tr("Sans chauffe, vitesse 1 minimum")
+        }
+        return out.typedDone(msg)
+    }
+
+    /**
+     * Vitesse tapée au pavé : ramenée entre le minimum (0 en chauffe si le robot sait chauffer lame à l'arrêt,
+     * sinon 1) et le maximum permis (chauffe, sens inverse, accessoire), avec la raison ; puis la durée et
+     * la température sans mélange corrigées comme à la molette.
+     */
+    fun withTypedSpeed(v: Int): Edit {
+        val msg = ArrayList<String>(3)
+        val (min, max, why) = speedBounds()
+        val speed = when {
+            v < min -> { msg += if (tempLevel > 0) tr("Vitesse %d minimum", min) else tr("Sans chauffe, vitesse 1 minimum"); min }
+            v > max -> { msg += why; max }
+            else -> v
+        }
+        return copy(speed = speed).typedDone(msg)
+    }
+
+    /** Bornes de la vitesse pour ce réglage, et le message qui dit pourquoi le maximum est là. */
+    private fun speedBounds(): Triple<Int, Int, String> {
+        var max = 10
+        var why = 0
+        if (tempLevel > 0) { max = limits.maxSpeedHeated; why = 1 }
+        if (reverse && max > limits.maxSpeedReverse) { max = limits.maxSpeedReverse; why = 2 }
+        val acc = limits.maxSpeed(accessory)
+        if (acc < max) { max = acc; why = 3 }
+        val min = if (tempLevel > 0 && limits.heatNoStir) 0 else 1
+        val text = when (why) {
+            1 -> tr("En chauffe, vitesse %d maximum", max)
+            2 -> tr("En sens inverse, vitesse %d maximum", max)
+            3 -> tr("Avec le fouet, vitesse %d maximum", max)
+            else -> tr("Vitesse %d maximum", max)
+        }
+        return Triple(min, max, text)
+    }
+
+    /** Vitesse la plus basse et la plus haute que le pavé accepte telles quelles pour ce réglage. */
+    val speedRange: IntRange get() = speedBounds().let { it.first..it.second }
+
+    /** Fin commune des saisies au pavé : sans mélange, 120 °C au plus ; durée ramenée au maximum de la vitesse. */
+    private fun typedDone(msg: MutableList<String>): Edit {
+        var out = capNoStirTemperature(msg)
+        if (out.seconds > out.maxSeconds) {
+            out = out.copy(seconds = out.maxSeconds)
+            msg += tr("Durée maximale : %s", SafetyPolicy.formatDuration(out.maxSeconds * 1000L))
+        }
+        return Edit(out, msg)
+    }
+
     /** Sens de rotation ; null : sans mélange, pas de sens (rien ne change). */
     fun withReverse(r: Boolean): Edit? {
         if (speed == 0) return null

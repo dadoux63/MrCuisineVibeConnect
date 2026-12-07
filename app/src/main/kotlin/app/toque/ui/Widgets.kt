@@ -23,7 +23,7 @@ class ValueCard(c: Context, label: String, icon: Icon.Kind) : LinearLayout(c) {
     var onPlus: () -> Unit = {}
     var onSelect: () -> Unit = {}
     /**
-     * Saisie directe de la valeur (pavé numérique de la durée) : un appui sur la carte déjà choisie l'ouvre ;
+     * Saisie directe de la valeur au pavé numérique : un appui sur la carte déjà choisie l'ouvre ;
      * null : l'appui ne fait que choisir la carte.
      */
     var onEdit: (() -> Unit)? = null

@@ -1110,5 +1110,11 @@
   "Poids et Tare restent à portée sur les étapes sans pesée (« Ajoutez 600 ml d'eau… »). Masqués pendant un programme.": "El peso y la tara siguen a mano en los pasos sin pesaje («Añada 600 ml de agua…»). Ocultos durante un programa.",
   "Durée minimale : %s": "Tiempo mínimo: %s",
   "De %s à %s": "De %s a %s",
-  "Valider": "Confirmar"
+  "Valider": "Confirmar",
+  "Température %d °C maximum": "%d °C como máximo",
+  "Ramenée à %d °C, le cran du robot juste en dessous": "Ajustada a %d °C, el nivel del robot justo por debajo",
+  "Sous %d °C, pas de chauffe": "Por debajo de %d °C, sin calentar",
+  "Vitesse %d minimum": "Velocidad %d como mínimo",
+  "De %d à %d °C, 0 : sans chauffe": "De %d a %d °C, 0: sin calentar",
+  "De %d à %d avec ce réglage": "De %d a %d con este ajuste"
 }

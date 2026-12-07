@@ -1110,5 +1110,11 @@
   "Poids et Tare restent à portée sur les étapes sans pesée (« Ajoutez 600 ml d'eau… »). Masqués pendant un programme.": "Gewicht und Tara bleiben bei Schritten ohne Abwiegen verfügbar („600 ml Wasser hinzufügen…“). Während eines Programms ausgeblendet.",
   "Durée minimale : %s": "Minimale Dauer: %s",
   "De %s à %s": "Von %s bis %s",
-  "Valider": "Bestätigen"
+  "Valider": "Bestätigen",
+  "Température %d °C maximum": "Höchstens %d °C",
+  "Ramenée à %d °C, le cran du robot juste en dessous": "Auf %d °C gesetzt, die nächstniedrigere Stufe des Geräts",
+  "Sous %d °C, pas de chauffe": "Unter %d °C wird nicht geheizt",
+  "Vitesse %d minimum": "Mindestens Stufe %d",
+  "De %d à %d °C, 0 : sans chauffe": "Von %d bis %d °C, 0: ohne Heizen",
+  "De %d à %d avec ce réglage": "Von %d bis %d mit dieser Einstellung"
 }
