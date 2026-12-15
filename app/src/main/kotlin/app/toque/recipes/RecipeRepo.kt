@@ -9,6 +9,7 @@ import android.os.Looper
 import android.os.SystemClock
 import app.toque.Logbook
 import app.toque.core.mealie.MealieRecipes
+import app.toque.core.tandoor.TandoorRecipes
 import app.toque.core.recipes.CommunityRecipes
 import app.toque.core.recipes.IndexedRecipe
 import app.toque.core.recipes.OwnStepSettings
@@ -686,7 +687,7 @@ class RecipeRepo(private val context: Context, private val log: Logbook? = null)
         db.beginTransaction()
         try {
             db.delete("recipes", "id NOT LIKE ? AND id NOT LIKE ? AND id NOT LIKE ?",
-                arrayOf(UserRecipes.ID_PREFIX + "%", CommunityRecipes.ID_PREFIX + "%", MealieRecipes.ID_PREFIX + "%"))
+                arrayOf(UserRecipes.ID_PREFIX + "%", CommunityRecipes.ID_PREFIX + "%", MealieRecipes.ID_PREFIX + "%", TandoorRecipes.ID_PREFIX + "%"))
             recipeCache.evictAll()
             val now = System.currentTimeMillis()
             for (r in recipes) {
@@ -785,6 +786,29 @@ class RecipeRepo(private val context: Context, private val log: Logbook? = null)
      * (relié à nouveau au même serveur, tout revient) ; les réglages d'étapes partent à la liste
      * complète suivante qui ne les contient pas ([forgetStepSettingsExcept]).
      */
+    /** Ids of the stored Tandoor recipes. */
+    fun tandoorIds(): Set<String> = ids().filterTo(HashSet()) { TandoorRecipes.isTandoor(it) }
+
+    /** Removes the Tandoor recipes missing from [keep] (removed from the server, or all when unlinking). */
+    fun removeTandoorExcept(keep: Set<String>) {
+        exec.submit {
+            val db = helper.writableDatabase
+            val gone = titles(db).keys.filter { TandoorRecipes.isTandoor(it) && it !in keep }
+            if (gone.isEmpty()) return@submit
+            db.beginTransaction()
+            try {
+                for (id in gone) {
+                    db.delete("recipes", "id = ?", arrayOf(id))
+                    recipeCache.remove(id)
+                }
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+            reloadNow()
+        }.get()
+    }
+
     fun removeMealieExcept(keep: Set<String>) {
         exec.submit {
             val db = helper.writableDatabase
@@ -804,7 +828,7 @@ class RecipeRepo(private val context: Context, private val log: Logbook? = null)
         }.get()
     }
 
-    private fun isLidl(id: String) = !UserRecipes.isUser(id) && !CommunityRecipes.isCommunity(id) && !MealieRecipes.isMealie(id)
+    private fun isLidl(id: String) = !UserRecipes.isUser(id) && !CommunityRecipes.isCommunity(id) && !MealieRecipes.isMealie(id) && !TandoorRecipes.isTandoor(id)
 
     /**
      * Enregistre une recette perso (nouvelle ou modifiée) sans attendre : elle est lisible ([get]) et

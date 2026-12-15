@@ -55,8 +55,8 @@ data class OwnStepSetting(val machine: StepMachine?, val by: SettingAuthor = Set
  * se distinguent par leur ordre (« -2 » pour la deuxième).
  */
 object OwnStepSettings {
-    /** Le seul endroit qui dit quelles recettes en acceptent : celles de Mealie pour l'instant. */
-    fun appliesTo(r: Recipe): Boolean = r.source == RecipeSource.MEALIE
+    /** Le seul endroit qui dit quelles recettes en acceptent : celles de Mealie et de Tandoor (read-only servers). */
+    fun appliesTo(r: Recipe): Boolean = r.source == RecipeSource.MEALIE || r.source == RecipeSource.TANDOOR
 
     private val SPACES = Regex("\\s+")
     private val KEY = Regex("[0-9a-f]{16}(?:-[1-9][0-9]{0,3})?")

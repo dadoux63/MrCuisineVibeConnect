@@ -13,7 +13,7 @@ class Icon(context: Context, var kind: Kind, color: Int) : View(context) {
         BACK, SEARCH, PLAY, PAUSE, STOP, THERMO, SPEED, CLOCK, REVERSE, SCALE, BOOK, STAR, STAR_FILLED,
         SETTINGS, PLUS, MINUS, CHECK, CLOSE, KNEAD, STEAM, FLAME, BOLT, SYNC, LID, WARNING, HOME, WHISK,
         CHEVRON, LINK, INFO, POT, TIMER, DROP, EDIT, TRASH, PEOPLE, DOWNLOAD, UPLOAD, GLOBE, BELL,
-        PHONE, WARNING_FILLED, SCREEN, KNOB, KEYBOARD_HIDE, COFFEE,
+        PHONE, WARNING_FILLED, SCREEN, KNOB, KEYBOARD_HIDE, COFFEE, FILTER, SORT,
     }
 
     init {
@@ -259,6 +259,16 @@ class Icon(context: Context, var kind: Kind, color: Int) : View(context) {
                     p.reset(); p.moveTo(x, 7f); p.cubicTo(x - 1.4f, 5.6f, x + 1.4f, 4.4f, x, 2.8f)
                     canvas.drawPath(p, stroke)
                 }
+            }
+            Kind.FILTER -> {
+                p.moveTo(4f, 5f); p.lineTo(20f, 5f); p.lineTo(14f, 12.5f); p.lineTo(14f, 19f)
+                p.lineTo(10f, 17f); p.lineTo(10f, 12.5f); p.close()
+                canvas.drawPath(p, stroke)
+            }
+            Kind.SORT -> {
+                canvas.drawLine(4f, 7f, 20f, 7f, stroke)
+                canvas.drawLine(4f, 12f, 15f, 12f, stroke)
+                canvas.drawLine(4f, 17f, 10f, 17f, stroke)
             }
         }
         canvas.restore()

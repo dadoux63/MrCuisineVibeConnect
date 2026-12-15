@@ -46,7 +46,7 @@ recipes), see [docs/INSTALLATION.md](INSTALLATION.md#4-first-run--empty-bowl).
    `~/Toque/backup/boot-original.img` and `recovery-original.img` (16 MB each): **copy `~/Toque/backup/`
    to a USB stick or cloud — it is your only way back.** After each mtkclient session the robot
    stays in download mode (black screen): switch it off before the next step.
-   - **SKMC 1100 A1 and SKMC 1200 D4** (board `spm188a`): run `bash tools/setup/toque-setup.sh own-twrp`
+   - **SKMC 1100 A1, SKMC 1200 D4 and E5** (board `spm188a`): run `bash tools/setup/toque-setup.sh own-twrp`
      before `flash-twrp` to build `~/Toque/twrp-own-kernel.img` around your robot's own kernel.
      `flash-twrp` reads the board from the backup and stops, without writing anything, if it is
      needed and missing.

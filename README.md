@@ -19,7 +19,7 @@ it going.
 
 | Robot | Label under the robot | Status | How to install |
 |---|---|---|---|
-| Monsieur Cuisine **Connect** | SKMC 1200 (A1, B2, C3, D4) | Supported | [AI agent](AGENTS.md) or [install guide](docs/INSTALLATION.md), then `Toque-x.y.z.apk`. Every D4 and some C3 have the board of the SKMC 1100 A1 (`spm188a`): same extra step as the next line; the install script reads the board and says which one it sees ([#115](https://github.com/Wuki60/MrCuisineVibeConnect/issues/115)) |
+| Monsieur Cuisine **Connect** | SKMC 1200 (A1, B2, C3, D4, E5) | Supported | [AI agent](AGENTS.md) or [install guide](docs/INSTALLATION.md), then `Toque-x.y.z.apk`. Every D4 and E5 and some C3 have the board of the SKMC 1100 A1 (`spm188a`): same extra step as the next line; the install script reads the board and says which one it sees ([#115](https://github.com/Wuki60/MrCuisineVibeConnect/issues/115)) |
 | Monsieur Cuisine **Connect** | SKMC 1100 A1 | Supported | Same, with one more step, `own-twrp`: TWRP rebuilt around the robot's own kernel ([#10](https://github.com/Wuki60/MrCuisineVibeConnect/issues/10)) |
 | Monsieur Cuisine **Smart** | SKMS 1200 (A1, MediaTek board, Android 8.1) | **In test**: tested by Smart owners, reports in [#59](https://github.com/Wuki60/MrCuisineVibeConnect/issues/59) | [Smart guide](docs/SMART.en.md), then `Toque-smart-x.y.z.apk` |
 | Monsieur Cuisine **Smart** | SKMS 1200 C1 (Allwinner board, Android 10) | **Not supported yet** | Other hardware: the Smart guide does not apply to it ([#59](https://github.com/Wuki60/MrCuisineVibeConnect/issues/59)) |
@@ -38,8 +38,9 @@ robot without sending anything to its motor base and asks you to confirm it.
 > risk and follow the first-run procedure.
 >
 > The interface is available in **English**, **French**, **German**, **Spanish**, **Catalan**,
-> **Polish** and **Ukrainian** (*Settings › Language and time*), and other languages can be added with a single file
-> (see below).
+> **Polish**, **Ukrainian**, **Portuguese (Portugal)** and **Italian**, and other languages can be added with a single
+> file (see below). A language that arrives with an update does not change the Lidl catalogue already
+> downloaded (*Settings › Recipes › Lidl*).
 
 ## Community site: [toqueapp.org](https://toqueapp.org)
 
@@ -124,8 +125,8 @@ two steps that need MediaTek download mode, and TWRP writes the rest.
 1. Install [Homebrew](https://brew.sh), then `brew install python libusb` and `xcode-select --install`.
 2. Get a **USB-A ↔ USB-A** cable; on a Mac with only USB-C ports, add a **USB-C → USB-A adapter**.
 3. From the repository folder, run the steps in order, each when the previous one says so:
-   `bash tools/setup/toque-setup.sh prepare`, then `backup`, `flash-twrp` (on an SKMC 1100 A1 or
-   SKMC 1200 D4, `own-twrp` first), `root`, `flash-root`, `android`, `install`, and optionally `wifi`.
+   `bash tools/setup/toque-setup.sh prepare`, then `backup`, `flash-twrp` (on an SKMC 1100 A1,
+   SKMC 1200 D4 or E5, `own-twrp` first), `root`, `flash-root`, `android`, `install`, and optionally `wifi`.
    `bash tools/setup/toque-setup.sh status` shows where you are.
 4. **Keep a copy of `~/Toque/backup/`** (USB stick or cloud): it is your way back.
 
@@ -173,6 +174,11 @@ distributions not tested yet.
   suggested and must be checked before they start, like imported recipes. Only a token of the robot is
   kept ("Toque (robot)", revocable in Mealie), never the password. The words Toque reads in the steps,
   and the weighings it suggests ("Add 20 g olive oil"): [docs/MEALIE.en.md](docs/MEALIE.en.md).
+- **Your [Tandoor](https://tandoor.dev) server** (self-hosted recipes): like Mealie (*Settings ›
+  Recipes › Tandoor*, with a read API token), all its recipes arrive on the robot, read-only, with a
+  "Tandoor" chip. Certificates installed on the robot are accepted (a server with its own authority).
+- **Recipes written in a file**: the JSON format of a Toque recipe, with an example, and how to import it
+  on the robot: [docs/RECIPES.en.md](docs/RECIPES.en.md).
 - **Author, ratings and reviews**: each recipe shows who published it and its rating on the site,
   and the recipe page loads the users' comments (with Monsieur Cuisine's replies).
 - **Search that works**: ignores accents, plurals and typos ("bechamle", "risoto"), in any alphabet
@@ -187,7 +193,10 @@ distributions not tested yet.
   on the home screen and can be **abandoned** there (✕), except while a program is running. Every
   step has a **Manual cooking** button (for a step without a recognised setting): Back returns to the
   same step. Tapping a recipe's photo shows it full screen. In the recipe list, the knob first
-  scrolls; a press frames a recipe, a long press goes back to scrolling.
+  scrolls; a press frames a recipe, a long press goes back to scrolling. At the top of the list, three
+  round buttons: the source (funnel), the sort and a new recipe. During a program, the bottom bar says
+  **when it ends**, and the recipe shows its **estimated end** (step durations and rests written in the
+  steps). At a weighing step, the tare is **done again when the lid comes off** (once, if nothing was poured).
 - **Your own notes and quantities**: a free note on each recipe, and tapping an ingredient's
   quantity changes it (1000 g of water → 800 g); the weighings and mentions in the steps that use
   it follow in proportion (numeric keypad, fractions included). Favourites, notes and adjusted quantities follow the recipe when a sync
@@ -219,7 +228,9 @@ distributions not tested yet.
   On the Connect, **steaming starts with a preheat**, like the stock app: its time only counts once
   the water boils (95 °C measured, 10 min at most), the bowl temperature shows meanwhile, and the
   preheat can be skipped (*Skip preheat*) or turned off (*Settings › Cooking*). The Programs screen
-  shows the programs you choose, in your order (▲ ▼, *Settings › Cooking › Programs*).
+  shows the programs you choose, in your order (▲ ▼, *Settings › Cooking › Programs*). Manual
+  cooking's time, temperature and speed can also be typed on a **keypad** (tap the value), brought
+  within the screen's bounds.
 - **Offline**: everything works without a network (no more "server unreachable" at startup).
 - **Always the right time**: the time zone comes from the Internet connection and the time from
   the network (the robot has no clock battery). Right after power-on, the clock is set from the
@@ -268,6 +279,7 @@ if you block them. The phones (Toque Compagnon) only use the local network: port
 | `ipwho.is`, `get.geojs.io`, `ipapi.co`, `ip-api.com` (tried in turn) | Automatic time zone, from the Internet address | Choose the time zone by hand (*Settings › Language and time*): Toque then contacts none of them |
 | Android's time server (NTP), then `connectivitycheck.gstatic.com` and `ip-api.com` over plain HTTP | The clock: the robot has no clock battery and starts in 2010; until the clock is right, HTTPS addresses are refused | Point Android to a time server you allow: `adb shell settings put global ntp_server <your router>`, then restart the robot |
 | Your Mealie server, if you set one | Mealie recipes | No Mealie recipes |
+| Your Tandoor server, if you set one | Tandoor recipes | No Tandoor recipes |
 
 ## Safety: what changes compared to the stock app
 
@@ -385,11 +397,13 @@ already stored for git).
   @meuca1 (Catalan), @Flav974 (Smart port: protocol, programs, captures), @Tidusneo24150 (Camybrith
   Cooking: Smart temperature ranges and recipe modes, review on a real Smart), @pierrearnou (accent
   colours, switches), @oscarsanchezdm (recipe language, light theme), @phanex (Ukrainian, search in
-  any alphabet, scale stability, weighing history, step buttons, knob in the recipe list), @McSoda (robot tests and fixes, motor loop
+  any alphabet, scale stability, weighing history, step buttons, knob in the recipe list, compact bar), @McSoda (robot tests and fixes, motor loop
   watchdog), @julienperrault and @flexbox (macOS install scripts, mtkclient serial fixes and TWRP
   flasher; ADB over Wi-Fi by @julienperrault), @thomasbonr (steam preheat), @captn3m0du74 (bowl
-  temperature during the preheat), @Jhacarreiro (unattended recipe send), @dadoux63 (time steps),
-  @jer602160 (full-screen recipe photo), @djspoko (program order), @ltorrecilla (named themes), and everyone who tested their robot and reported bugs.
+  temperature during the preheat), @Jhacarreiro (unattended recipe send, Portuguese translation), @dadoux63 (time steps, keypad),
+  @jer602160 (full-screen recipe photo), @djspoko (program order), @ltorrecilla (named themes), @pippo73 (Italian translation, Tandoor, motor loop shutdown),
+  @niklasbeinghaus (bowl from the phone, Mealie weighings in German and English), @spocky (ideas: end
+  time, lid tare), and everyone who tested their robot and reported bugs.
 
 MIT License. This repository contains no Lidl recipes, images or code: each robot downloads the
 recipes itself from monsieur-cuisine.com, for its owner's personal use.

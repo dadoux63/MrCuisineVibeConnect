@@ -106,6 +106,13 @@ class StepTextTest {
         assertEquals(Weigh("huile d'olive", 20), StepText.weigh("Ajouter 20 g d'huile d'olive."))
         assertEquals(Weigh("flour", 1500), StepText.weigh("Add 1.5 kg of flour, then mix."))
         assertEquals(Weigh("lait", 250), StepText.weigh("Versez 250 g de lait dans le bol"))
+        assertEquals(Weigh("Mehl", 200), StepText.weigh("200 g Mehl zugeben."))
+        assertEquals(Weigh("Mehl", 200), StepText.weigh("200 g Mehl in den Mixtopf geben."))
+        assertEquals(Weigh("Butter", 50), StepText.weigh("50 g Butter hinzufügen"))
+        assertEquals(Weigh("Mehl", 200), StepText.weigh("200 g Mehl einrühren."))
+        assertEquals(Weigh("Eiweiß", 100), StepText.weigh("100 g Eiweiß unterheben."))
+        assertNull(StepText.weigh("200 g Mehl und 100 g Zucker zugeben."))
+        assertNull(StepText.weigh("200 g Mehl sieben."))
         assertEquals(Weigh("azúcar", 80), StepText.weigh("Añadir 80 g de azúcar."))
         // Deux quantités, une fourchette, pas de verbe, des gousses, « pour » : rien.
         assertNull(StepText.weigh("Ajouter 200 g de farine et 100 g de sucre."))
@@ -113,6 +120,8 @@ class StepTextTest {
         assertNull(StepText.weigh("Laisser reposer la pâte de 500 g."))
         assertNull(StepText.weigh("Mettre 4 gousses d'ail."))
         assertNull(StepText.weigh("Pour 500 g de pâte, compter 10 min."))
+        assertEquals(Weigh("milk", 200), StepText.weigh("Pour 200 g milk into the bowl."))
+        assertNull(StepText.weigh("Pour 500 g dough into the bowl et mélanger."))
         // Trop loin du verbe, ou dans une autre phrase.
         assertNull(StepText.weigh("Ajouter le reste. Il faut 30 g de sel."))
         // Plus que le bol : rien.

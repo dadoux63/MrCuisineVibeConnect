@@ -19,7 +19,7 @@ aide à le faire vivre.
 
 | Robot | Étiquette sous le robot | État | Installation |
 |---|---|---|---|
-| Monsieur Cuisine **Connect** | SKMC 1200 (A1, B2, C3, D4) | Pris en charge | [Agent IA](AGENTS.md) ou [guide d'installation](docs/INSTALLATION.fr.md), puis `Toque-x.y.z.apk`. Tous les D4 et certains C3 ont la carte du SKMC 1100 A1 (`spm188a`) : même étape en plus que la ligne suivante ; le script d'installation lit la carte et dit laquelle il voit ([#115](https://github.com/Wuki60/MrCuisineVibeConnect/issues/115)) |
+| Monsieur Cuisine **Connect** | SKMC 1200 (A1, B2, C3, D4, E5) | Pris en charge | [Agent IA](AGENTS.md) ou [guide d'installation](docs/INSTALLATION.fr.md), puis `Toque-x.y.z.apk`. Tous les D4 et E5 et certains C3 ont la carte du SKMC 1100 A1 (`spm188a`) : même étape en plus que la ligne suivante ; le script d'installation lit la carte et dit laquelle il voit ([#115](https://github.com/Wuki60/MrCuisineVibeConnect/issues/115)) |
 | Monsieur Cuisine **Connect** | SKMC 1100 A1 | Pris en charge | Pareil, avec une étape de plus, `own-twrp` : TWRP reconstruit autour du noyau du robot ([#10](https://github.com/Wuki60/MrCuisineVibeConnect/issues/10)) |
 | Monsieur Cuisine **Smart** | SKMS 1200 (A1, carte MediaTek, Android 8.1) | **En test** : essayé par des propriétaires de Smart, retours dans [#59](https://github.com/Wuki60/MrCuisineVibeConnect/issues/59) | [Guide du Smart](docs/SMART.md), puis `Toque-smart-x.y.z.apk` |
 | Monsieur Cuisine **Smart** | SKMS 1200 C1 (carte Allwinner, Android 10) | **Pas encore pris en charge** | Autre matériel : le guide du Smart ne s'applique pas ([#59](https://github.com/Wuki60/MrCuisineVibeConnect/issues/59)) |
@@ -38,7 +38,8 @@ robot sans rien envoyer à sa base moteur et demande de le confirmer.
 > À utiliser à vos risques, en suivant la procédure de premier essai.
 >
 > L'interface existe en **français**, **anglais**, **allemand**, **espagnol**, **catalan**,
-> **polonais** et **ukrainien** (*Réglages › Langue et heure*).
+> **polonais**, **ukrainien**, **portugais (Portugal)** et **italien** (*Réglages › Langue et heure*). Une langue
+> arrivée avec une mise à jour ne change pas le catalogue Lidl déjà téléchargé (*Réglages › Recettes › Lidl*).
 
 ## Le site communautaire : [toqueapp.org](https://toqueapp.org)
 
@@ -126,8 +127,8 @@ fait les deux étapes qui demandent le mode téléchargement MediaTek, et TWRP �
 2. Prenez un câble **USB-A ↔ USB-A** ; sur un Mac qui n'a que des ports USB-C, ajoutez un
    **adaptateur USB-C → USB-A**.
 3. Depuis le dossier du dépôt, lancez les étapes dans l'ordre, chacune quand la précédente le dit :
-   `bash tools/setup/toque-setup.sh prepare`, puis `backup`, `flash-twrp` (sur un SKMC 1100 A1 ou
-   un SKMC 1200 D4, `own-twrp` d'abord), `root`, `flash-root`, `android`, `install`, et si vous voulez `wifi`.
+   `bash tools/setup/toque-setup.sh prepare`, puis `backup`, `flash-twrp` (sur un SKMC 1100 A1,
+   un SKMC 1200 D4 ou E5, `own-twrp` d'abord), `root`, `flash-root`, `android`, `install`, et si vous voulez `wifi`.
    `bash tools/setup/toque-setup.sh status` dit où vous en êtes.
 4. **Gardez une copie de `~/Toque/backup/`** (clé USB ou cloud) : c'est votre retour en arrière.
 
@@ -178,6 +179,12 @@ distributions pas encore essayées.
   recettes importées. Le robot ne garde qu'un jeton (« Toque (robot) », révocable dans Mealie), jamais
   le mot de passe. Les mots que Toque lit dans les étapes, et les pesées qu'il propose (« Ajouter 20 g
   d'huile d'olive ») : [docs/MEALIE.md](docs/MEALIE.md).
+- **Votre serveur [Tandoor](https://tandoor.dev)** (recettes auto-hébergées) : comme Mealie
+  (*Réglages › Recettes › Tandoor*, avec un jeton d'API en lecture), toutes ses recettes arrivent sur le
+  robot, en lecture seule, avec une pastille « Tandoor ». Les certificats installés sur le robot sont
+  acceptés (serveur avec sa propre autorité).
+- **Recettes écrites dans un fichier** : le format JSON d'une recette Toque, avec un exemple, et comment
+  l'importer sur le robot : [docs/RECIPES.md](docs/RECIPES.md).
 - **Auteur, notes et avis** : chaque recette affiche qui l'a publiée et sa note sur le site, et la
   fiche charge les commentaires des utilisateurs (avec les réponses de Monsieur Cuisine).
 - **Recherche qui marche** : insensible aux accents, aux pluriels et aux fautes de frappe
@@ -194,7 +201,10 @@ distributions pas encore essayées.
   programme. Chaque étape a un bouton **Cuisson manuelle** (pour une étape sans réglage reconnu) : le
   retour ramène à la même étape. Un appui sur la photo d'une recette l'affiche en grand. Dans la liste
   des recettes, la molette fait d'abord défiler ; un appui encadre une recette, un appui long revient
-  au défilement.
+  au défilement. En haut de la liste, trois boutons ronds : la source (entonnoir), le tri et une
+  nouvelle recette. Pendant un programme, la barre du bas dit **à quelle heure il finit**, et la
+  recette affiche sa **fin estimée** (durées des étapes et des repos écrits dans les étapes). À une
+  étape de pesée, la tare est **refaite quand on enlève le couvercle** (une fois, si rien n'a été versé).
 - **Notes et quantités personnelles** : une note libre sur chaque recette, et un appui sur la
   quantité d'un ingrédient la change (1000 g d'eau → 800 g) ; les pesées et les mentions des étapes
   qui l'utilisent suivent en proportion (pavé numérique, fractions comprises). Favoris, notes et quantités corrigées suivent la recette
@@ -231,6 +241,8 @@ distributions pas encore essayées.
   l'eau à ébullition (95 °C mesurés, 10 min au plus), la température du bol s'affiche en attendant, et
   le préchauffage peut être passé (*Passer le préchauffage*) ou coupé (*Réglages › Cuisson*). L'écran
   Programmes montre les programmes choisis, dans votre ordre (▲ ▼, *Réglages › Cuisson › Programmes*).
+  Le temps, la température et la vitesse de la cuisson manuelle se tapent aussi au **pavé numérique**
+  (un appui sur la valeur), ramenés dans les bornes de l'écran.
 - **Hors ligne** : tout fonctionne sans réseau (plus de « serveur injoignable » au démarrage).
 - **Heure toujours juste** : le fuseau horaire est trouvé d'après la connexion Internet et l'heure
   vient du réseau (le robot n'a pas de pile d'horloge). Juste après l'allumage, l'horloge est réglée
@@ -281,6 +293,7 @@ s'arrête si vous les bloquez. Les téléphones (Toque Compagnon) n'utilisent qu
 | `ipwho.is`, `get.geojs.io`, `ipapi.co`, `ip-api.com` (essayés l'un après l'autre) | Fuseau horaire automatique, d'après l'adresse Internet | Choisir le fuseau à la main (*Réglages › Langue et heure*) : Toque n'en contacte alors aucun |
 | Le serveur d'heure d'Android (NTP), puis `connectivitycheck.gstatic.com` et `ip-api.com` en HTTP simple | L'horloge : le robot n'a pas de pile d'horloge et démarre en 2010 ; tant que l'heure est fausse, les adresses en HTTPS sont refusées | Indiquer à Android un serveur d'heure que vous autorisez : `adb shell settings put global ntp_server <votre box>`, puis redémarrer le robot |
 | Votre serveur Mealie, si vous en avez réglé un | Recettes Mealie | Pas de recettes Mealie |
+| Votre serveur Tandoor, si vous en avez réglé un | Recettes Tandoor | Pas de recettes Tandoor |
 
 ## Sécurité : ce qui change par rapport à l'appli d'origine
 
@@ -400,12 +413,14 @@ déjà enregistrés pour git).
   protocole, programmes, captures), @Tidusneo24150 (Camybrith Cooking : plages de température et
   modes des recettes du Smart, relecture sur un vrai Smart), @pierrearnou (couleurs d'accent,
   interrupteurs), @oscarsanchezdm (langue des recettes, thème clair), @phanex (ukrainien, recherche
-  dans tous les alphabets, stabilité de la balance, historique des pesées, boutons des étapes, molette dans la liste des recettes), @McSoda (essais sur robot
+  dans tous les alphabets, stabilité de la balance, historique des pesées, boutons des étapes, molette dans la liste des recettes, barre compacte), @McSoda (essais sur robot
   et corrections, chien de garde de la boucle moteur), @julienperrault et @flexbox (scripts
   d'installation macOS, correctifs série mtkclient et flash depuis TWRP ; ADB par Wi-Fi par @julienperrault),
   @thomasbonr (préchauffage de la vapeur), @captn3m0du74 (température du bol pendant le préchauffage),
-  @Jhacarreiro (envoi de recette sans surveillance), @dadoux63 (pas de la durée), @jer602160 (photo de
-  recette en grand), @djspoko (ordre des programmes), @ltorrecilla (thèmes), et
+  @Jhacarreiro (envoi de recette sans surveillance, traduction portugaise), @dadoux63 (pas de la durée, pavé numérique), @jer602160 (photo de
+  recette en grand), @djspoko (ordre des programmes), @ltorrecilla (thèmes), @pippo73 (traduction
+  italienne, Tandoor, arrêt de la boucle moteur), @niklasbeinghaus (bol depuis le téléphone, pesées Mealie en
+  allemand et en anglais), @spocky (idées : heure de fin, tare au couvercle), et
   tous ceux qui ont testé leur robot et signalé des bugs.
 
 Licence MIT. Ce dépôt ne contient aucune recette, image ni code de Lidl : chaque robot télécharge

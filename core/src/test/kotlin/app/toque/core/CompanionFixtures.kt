@@ -165,9 +165,13 @@ class FakeHost(var controller: MachineController? = null) : CompanionHost {
 }
 
 /** Hub d'essai avec horloge et hasard fixés, et de quoi faire des requêtes sans socket. */
-class HubFixture(val host: FakeHost = FakeHost(), val clock: FakeCompanionClock = FakeCompanionClock()) {
+class HubFixture(
+    val host: FakeHost = FakeHost(),
+    val clock: FakeCompanionClock = FakeCompanionClock(),
+    requireBowl: Boolean = false,
+) {
     val store = MemoryStore()
-    val hub = CompanionHub(host, clock, store, Random(42))
+    val hub = CompanionHub(host, clock, store, Random(42), requireBowl = requireBowl)
     val api = CompanionApi(hub)
 
     /** Appaire un téléphone et renvoie son jeton. */

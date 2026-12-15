@@ -31,6 +31,24 @@ when the step has no robot setting and:
 - it holds **one** quantity in `g`/`kg` (`grams`, `grammes`, `Gramm`, `gramos`…), from 1 g to 3 kg, no range;
 - the quantity comes right after a verb that puts something in the bowl: `add`, `put`, `ajouter`, `verser`,
   `mettre`, `incorporer`, `zugeben`, `geben`, `hinzufügen`, `añadir`, `echar`, `afegir`, `abocar`, `aggiungere`,
-  `versare`… (not "pour", which in French also means "for").
+  `versare`… (`pour` only when the step reads as English, e.g. `Pour 200 g milk into the bowl`: it means "for" in French). In German the verb may also come last, after
+  the quantity: `200 g Mehl zugeben`, `50 g Butter hinzufügen`, `200 g Mehl in den Mixtopf geben`, `200 g Mehl einrühren`, `100 g Eiweiß unterheben`.
 
 The name weighed is what follows the quantity, up to "in the bowl" or the end of the sentence.
+
+## Writing steps in Mealie so Toque understands them
+
+Nothing to install or configure in Mealie: Toque only reads the **text of each instruction** (*Instructions*
+in the recipe editor, or the `recipeInstructions` of an imported recipe). There is no special field or
+syntax. To get guided cooking on every recipe:
+
+- one action per step, with the setting written as above, e.g. `Chop the onion, 5 sec/speed 5.` or
+  `Cook 10 min/100 °C/speed 1.`;
+- for a weighing, start with a verb and put the quantity right after it: `Add 200 g flour.`;
+- imported recipes (website scrapers) usually have no settings; edit the steps once in Mealie and the next
+  sync (nightly, or on demand) picks them up;
+- if a step is not understood, nothing is suggested and it is shown as plain text. Nothing is ever started
+  without your confirmation.
+
+You can also set the setting on the robot itself (*owner's setting*, from the recipe page or a paired phone)
+without touching the Mealie recipe, which stays read-only; see [COMPANION.md](COMPANION.md).

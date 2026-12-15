@@ -64,6 +64,11 @@ class CompanionHub(
     val limits: HttpLimits = HttpLimits(),
     /** Doit valoir celui du contrôleur (annulation automatique d'une pause). */
     private val pauseMaxMs: Long = ControllerConfig().pauseMaxMs,
+    /**
+     * Doit valoir celui du contrôleur ([ControllerConfig.requireBowl], réglage « Exiger la détection du bol ») :
+     * le lancement depuis un téléphone n'exige le bol que si le robot l'exige lui-même. Changé par [setRequireBowl].
+     */
+    private var requireBowl: Boolean = false,
 ) {
     val pairing = PairingManager(clock, random, store, log = log)
 
@@ -241,6 +246,14 @@ class CompanionHub(
     }
 
     fun robotInfo(): RobotInfo = synchronized(lock) { robot }
+
+    /** Réglage du robot « Exiger la détection du bol » : la permission de lancer change aussitôt. */
+    fun setRequireBowl(on: Boolean) = synchronized(lock) {
+        if (on != requireBowl) {
+            requireBowl = on
+            bumpLocked()
+        }
+    }
 
     /** Réglage du robot « Lancement depuis le téléphone » : la permission change aussitôt. */
     fun setRemoteStart(on: Boolean) = synchronized(lock) {
@@ -1043,9 +1056,9 @@ class CompanionHub(
     /**
      * Règle de lancement d'une cuisson manuelle depuis un téléphone (conditions 1 à 5 de
      * docs/COMPANION.md §6) : interrupteur du robot, base prête et éveillée, rien en cours, pas de recette
-     * ouverte, couvercle fermé et bol en place. Les réglages sont vérifiés à part ([prepareStartLocked]).
-     * Base en veille (extinction totale) : le refus du contrôleur, dit ici pour que le téléphone le sache
-     * avant d'avoir réglé sa cuisson.
+     * ouverte, couvercle fermé et bol en place (le bol seulement si [requireBowl]). Les réglages sont vérifiés
+     * à part ([prepareStartLocked]). Base en veille (extinction totale) : le refus du contrôleur, dit ici pour
+     * que le téléphone le sache avant d'avoir réglé sa cuisson.
      */
     private fun startLocked(): Permission {
         val s = snap ?: Snapshot()
@@ -1057,9 +1070,10 @@ class CompanionHub(
             s.hasFault -> Permission.no("fault", tr("Alerte en cours : voyez le robot"))
             (st != null && !ended(st)) || s.turboActive -> Permission.no("busy", tr("Un programme est déjà en cours sur le robot"))
             session != null -> Permission.no("recipe", tr("Une recette est en cours sur le robot"))
-            s.bowlRemoved -> Permission.no("bowl", tr("Remettez le bol sur le robot"))
+            // Le bol comme le robot le vérifie lui-même : seulement si « Exiger la détection du bol » est activé.
+            requireBowl && s.bowlRemoved -> Permission.no("bowl", tr("Remettez le bol sur le robot"))
             s.lidOpen -> Permission.no("lid", tr("Fermez le couvercle sur le robot"))
-            !s.bowlDetected -> Permission.no("bowl", tr("Bol non détecté sur le robot"))
+            requireBowl && !s.bowlDetected -> Permission.no("bowl", tr("Bol non détecté sur le robot"))
             else -> Permission.YES
         }
     }

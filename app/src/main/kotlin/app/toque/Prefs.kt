@@ -429,6 +429,27 @@ class Prefs(context: Context) {
 
     val mealieLastLang: String get() = p.getString("mealieLastLang", "") ?: ""
 
+    // ------------------------------------------------------------------ Tandoor (self-hosted recipe server)
+
+    /** Address of the linked Tandoor server; empty: none. */
+    var tandoorUrl: String by stringPref("tandoorUrl", "")
+    /** API token created in Tandoor (Settings › API), read scope. */
+    var tandoorToken: String by stringPref("tandoorToken", "")
+    val tandoorLinked: Boolean get() = tandoorUrl.isNotBlank() && tandoorToken.isNotBlank()
+    var tandoorLastMs: Long by longPref("tandoorLastMs", 0L)
+
+    /** Result of the last Tandoor sync, written in the language of the time (tandoorLastLang). */
+    var tandoorLastResult: String
+        get() = p.getString("tandoorLastResult", "") ?: ""
+        set(v) { p.edit().putString("tandoorLastResult", v).putString("tandoorLastLang", I18n.code).apply() }
+
+    val tandoorLastLang: String get() = p.getString("tandoorLastLang", "") ?: ""
+
+    /** Forgets the linked Tandoor server. */
+    fun forgetTandoor() {
+        p.edit().remove("tandoorUrl").remove("tandoorToken").remove("tandoorLastResult").remove("tandoorLastMs").apply()
+    }
+
     /** Oublie le serveur Mealie relié. */
     fun forgetMealie() {
         p.edit().remove("mealieUrl").remove("mealieToken").remove("mealieTokenId").remove("mealieLastResult").remove("mealieLastMs").apply()

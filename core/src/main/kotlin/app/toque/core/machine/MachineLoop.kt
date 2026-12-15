@@ -187,7 +187,9 @@ class MachineLoop(
     private fun tick() {
         val now = clock.nowMs()
         lastTickStartMs = now
-        if (transport == null && !suspended && now >= nextOpenAt) openTransport(now)
+        // Never once shutdown has begun: a tick already due when the shutdown task ends would open a link
+        // that nobody closes again.
+        if (running && transport == null && !suspended && now >= nextOpenAt) openTransport(now)
         val frame = if (halted) controller.stopFrame() else controller.tick()
         val t = transport
         if (t != null) {
@@ -227,6 +229,14 @@ class MachineLoop(
             controller.transportName = t.name
             log("ouverture impossible (${t.name}) : ${e.message}")
             lastOpenError = e.message ?: e.toString()
+            return
+        }
+        if (!running) {
+            // Shutdown began while the link was opening (it can take seconds): close it at once.
+            try {
+                t.close()
+            } catch (_: Throwable) {
+            }
             return
         }
         lastOpenError = ""

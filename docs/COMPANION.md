@@ -807,6 +807,11 @@ Parsing is strict: a missing or unknown field (`hotBlendConfirmed` included), a 
 (`120.0` is accepted), a number outside the reading bounds (`seconds` 0–24 h, `tempC` 0–300, `speed`
 0–10), a non-boolean `reverse` or another accessory is `400 bad_request`; nothing is truncated.
 
+The bowl check follows the robot's own *Require bowl detection* setting (« Exiger la détection du
+bol », Settings › Safety): when it is off, an undetected bowl does not refuse the phone start (`bowl`
+only when the setting is on, for a removed bowl or an undetected one). The lid, the link, faults, the
+phone-start switch and the busy or recipe checks are always enforced, whatever that setting.
+
 The rule (§6) is checked when the request arrives and again on the robot app's main thread just
 before acting. A setting outside the bounds of the robot's screen is refused with its code
 (`too_short`, `too_long`, `temp_range`, `speed_min`, `no_stir_temp`, `no_stir_dir`, `heated_speed`,
@@ -1213,7 +1218,7 @@ Each pause, step end and job end appears once. A job end inside a recipe gives `
 | Anything else, from a read-only phone | **never** (`403 read_only`) | the owner gives the controls back on the robot | `read_only` |
 | Skip the steaming preheat | yes, any paired phone (`can.skipPreheat`) | a steaming job is in its preheat (`job.preheating`), no fault; the steaming then runs its whole duration | `no_preheat`, `fault`, `unsupported`, controller codes |
 | Clear an ended job (OK) | yes, any paired phone | the robot shows a job `FINISHED` or `ABORTED` (whoever started or stopped it); only removes it from the display | `nothing_ended` |
-| Start a manual cooking | yes, if the robot's switch « Lancement depuis le téléphone » is on | (1) switch on; (2) link `READY`, a sample, no fault, base not in deep sleep (`machine.standby`); (3) no job starting, running, stopping or paused, no Turbo (a finished job still shown is fine); (4) no guided recipe open on the robot; (5) lid closed, bowl in place (detected, not removed); (6) settings inside the bounds of the robot's Cuisson manuelle screen; (7) `SafetyPolicy.checkJob` finds no violation, hot blend included. `state.can.start` reflects (1)–(5). | `disabled`, `standby` (the Connect is in deep sleep until its screen is touched; Toque 0.13.0 refuses the start with it and says nothing before, 0.14.0 and later also say it in `can.start` and `machine.standby`), `link`, `fault`, `busy`, `recipe`, `lid`, `bowl`, bounds codes, `hot_blend`, controller codes |
+| Start a manual cooking | yes, if the robot's switch « Lancement depuis le téléphone » is on | (1) switch on; (2) link `READY`, a sample, no fault, base not in deep sleep (`machine.standby`); (3) no job starting, running, stopping or paused, no Turbo (a finished job still shown is fine); (4) no guided recipe open on the robot; (5) lid closed, bowl in place (detected, not removed) only if the robot requires it (*Require bowl detection*); (6) settings inside the bounds of the robot's Cuisson manuelle screen; (7) `SafetyPolicy.checkJob` finds no violation, hot blend included. `state.can.start` reflects (1)–(5). | `disabled`, `standby` (the Connect is in deep sleep until its screen is touched; Toque 0.13.0 refuses the start with it and says nothing before, 0.14.0 and later also say it in `can.start` and `machine.standby`), `link`, `fault`, `busy`, `recipe`, `lid`, `bowl`, bounds codes, `hot_blend`, controller codes |
 | Start a recipe, a step, a program | **never** (no endpoint) | | |
 | Turbo, confirm a hot blend, acknowledge a fault, any setting | **never** (no endpoint) | | |
 | Resume after the lid was opened or the bowl removed, or after a safety pause | **never** (refused) | | |

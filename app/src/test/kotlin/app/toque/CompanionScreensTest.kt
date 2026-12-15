@@ -414,8 +414,13 @@ class CompanionScreensTest {
         assertEquals(0.2f, progressOf(turbo).progress, 0.001f)
         assertEvenMargins(bar(running.copy(faultCode = "COMM_LOST", faultMessage = "Liaison avec la base moteur perdue"), "38-barre-alerte"))
         // Programme d'une heure et plus, titre de recette long.
-        assertEvenMargins(bar(running.copy(jobLabel = "Velouté de potimarron aux châtaignes", totalMs = 5_400_000, remainingMs = 5_025_000),
-            "39-barre-titre-long-une-heure"))
+        val long = bar(running.copy(jobLabel = "Velouté de potimarron aux châtaignes", totalMs = 5_400_000, remainingMs = 5_025_000),
+            "39-barre-titre-long-une-heure")
+        assertEvenMargins(long)
+        // Le temps restant passe avant l'heure de fin (#175) : entier, sur une ligne, jamais coupé par elle.
+        val longTime = findText(long, "1:23:45")!!
+        assertEquals(1, longTime.lineCount)
+        assertTrue("temps plus large que sa place", longTime.paint.measureText("1:23:45") <= longTime.width)
 
         // Allemand : « Geschwindigkeit 3 », trois pastilles ; le temps reste sur une ligne, entier.
         try {

@@ -101,15 +101,17 @@ class RecipesScreen(
     private lateinit var chips: LinearLayout
     private var filtersRow: View? = null
     private lateinit var grid: GridView
-    private lateinit var sortButton: LinearLayout
-    private lateinit var sortLabel: TextView
+    private lateinit var sourceBtn: Icon
+    private lateinit var sortButton: Icon
     private lateinit var empty: LinearLayout
     private lateinit var emptyIcon: View
     private lateinit var emptyText: TextView
     private var refreshBtn: View? = null
     /** « Vider la semaine » : visible sur la pastille « Cette semaine » quand des recettes y sont prévues. */
     private lateinit var clearWeekBtn: View
-    private lateinit var newRecipeBtn: View
+    private lateinit var newRecipeBtn: Icon
+    private val chipViews = ArrayList<View>()
+    private val visibleChipList = ArrayList<RecipeChip>()
     private val adapter = Adapter()
     private var unsub: (() -> Unit)? = null
     private val runSearch = Runnable { search() }
@@ -170,18 +172,24 @@ class RecipesScreen(
         if (favorites) {
             // Favoris : reprendre tout de suite ceux du compte toqueapp.org (et les recettes du site).
             refreshBtn = Ui.button(c, tr("Actualiser"), Ui.Style.SECONDARY, Icon.Kind.SYNC, height = 64, textSize = 18f) { refreshFavorites() }
-                .also { bar.addView(it, Ui.lp(Ui.WRAP, Ui.WRAP, l = 16)) }
+                .also { bar.addView(it, Ui.lp(Ui.WRAP, Ui.WRAP, l = 12)) }
         }
         clearWeekBtn = Ui.button(c, tr("Vider la semaine"), Ui.Style.SECONDARY, Icon.Kind.TRASH, height = 64, textSize = 18f) { askClearWeek() }
         clearWeekBtn.visibility = View.GONE
-        bar.addView(clearWeekBtn, Ui.lp(Ui.WRAP, Ui.WRAP, l = 16))
-        newRecipeBtn = Ui.button(c, tr("Nouvelle recette"), Ui.Style.SECONDARY, Icon.Kind.PLUS, height = 64, textSize = 18f) {
-            a.hideKeyboard()
-            a.push(RecipeEditScreen(a, UserRecipes.blank(), isNew = true))
-        }.also { bar.addView(it, Ui.lp(Ui.WRAP, Ui.WRAP, l = 16)) }
+        bar.addView(clearWeekBtn, Ui.lp(Ui.WRAP, Ui.WRAP, l = 12))
+        sourceBtn = roundActionBtn(Icon.Kind.FILTER) { openSource(byKnob = false) }.also {
+            bar.addView(it, LinearLayout.LayoutParams(Ui.u(64), Ui.u(64)).apply { leftMargin = Ui.u(12) })
+        }
+        sortButton = roundActionBtn(Icon.Kind.SORT) { openSort(byKnob = false) }.also {
+            bar.addView(it, LinearLayout.LayoutParams(Ui.u(64), Ui.u(64)).apply { leftMargin = Ui.u(10) })
+        }
+        newRecipeBtn = roundActionBtn(Icon.Kind.PLUS) { openNewRecipe() }.also {
+            bar.addView(it, LinearLayout.LayoutParams(Ui.u(64), Ui.u(64)).apply { leftMargin = Ui.u(10) })
+        }
+        refreshSourceBtn()
         root.addView(bar)
 
-        // Pastilles (elles défilent), puis le tri, toujours visible à droite.
+        // Pastilles (elles défilent) sur toute la largeur.
         val filters = Ui.horizontal(c, Gravity.CENTER_VERTICAL)
         filtersRow = filters
         chipScroller = HorizontalScrollView(c).apply {
@@ -191,11 +199,9 @@ class RecipesScreen(
             isHorizontalFadingEdgeEnabled = true
             setFadingEdgeLength(Ui.u(36))
         }
-        chips = Ui.horizontal(c)
+        chips = Ui.horizontal(c, Gravity.CENTER_VERTICAL)
         chipScroller.addView(chips)
         filters.addView(chipScroller, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
-        sortButton = sortButton()
-        filters.addView(sortButton, Ui.lp(Ui.WRAP, Ui.u(56), l = 12))
         root.addView(filters, Ui.lp(t = 10, b = 10))
 
         val body = FrameLayout(c)
@@ -248,8 +254,12 @@ class RecipesScreen(
         val barH = Ui.u(if (visible) 54 else 64)
         (searchField.layoutParams as LinearLayout.LayoutParams).height = barH
         refreshBtn?.minimumHeight = barH
-        newRecipeBtn.minimumHeight = barH
         clearWeekBtn.minimumHeight = barH
+        val btnPad = Ui.u(if (visible) 14 else 18)
+        for (btn in listOf(sourceBtn, sortButton, newRecipeBtn)) {
+            (btn.layoutParams as LinearLayout.LayoutParams).apply { width = barH; height = barH }
+            btn.setPadding(btnPad, btnPad, btnPad, btnPad)
+        }
         searchBar.requestLayout()
         emptyIcon.visibility = if (visible) View.GONE else View.VISIBLE
         emptyText.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.uf(if (visible) 18f else 21f))
@@ -263,26 +273,91 @@ class RecipesScreen(
         if (knob.shown && framedCard >= 0) grid.post { follow(framedCard) }
     }
 
-    /** « Trier : A à Z ⌄ » : ouvre le choix de l'ordre. */
-    private fun sortButton(): LinearLayout {
-        val b = Ui.horizontal(c, Gravity.CENTER_VERTICAL)
-        b.setPadding(Ui.u(20), 0, Ui.u(16), 0)
-        b.background = Ui.pressable(Ui.round(Ui.SURFACE2, 28f, Ui.STROKE, 1f), 28f)
-        b.addView(Ui.text(c, tr("Trier :"), 17f, Ui.TEXT2), Ui.lp(Ui.WRAP, Ui.WRAP, r = 6))
-        sortLabel = Ui.text(c, "", 17f, Ui.TEXT, Ui.MEDIUM)
-        b.addView(sortLabel)
-        val chevron = Icon(c, Icon.Kind.CHEVRON, Ui.TEXT2)
-        chevron.rotation = 90f
-        b.addView(chevron, LinearLayout.LayoutParams(Ui.u(20), Ui.u(20)).apply { leftMargin = Ui.u(8) })
-        b.isClickable = true
-        b.setOnClickListener { openSort(byKnob = false) }
-        return b
+    private fun refreshSort() {
+        // Récentes et Fréquentes ont leur propre ordre (les cuissons).
+        sortButton.isEnabled = !selection.byUsage
+        sortButton.alpha = if (selection.byUsage) 0.35f else 1f
     }
 
-    private fun refreshSort() {
-        sortLabel.text = sort.label(query.isNotBlank())
-        // Récentes et Fréquentes ont leur propre ordre (les cuissons).
-        Ui.setButtonEnabled(sortButton, !selection.byUsage)
+    private fun roundActionBtn(kind: Icon.Kind, onClick: () -> Unit): Icon =
+        Icon(c, kind, Ui.TEXT).apply {
+            val r = 32f
+            background = Ui.pressable(Ui.round(Ui.SURFACE2, r, Ui.STROKE, 1f), r)
+            setPadding(Ui.u(18), Ui.u(18), Ui.u(18), Ui.u(18))
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+
+    private fun openNewRecipe() {
+        a.hideKeyboard()
+        a.push(RecipeEditScreen(a, UserRecipes.blank(), isNew = true))
+    }
+
+    private fun refreshSourceBtn() {
+        val active = selection.user || selection.community || selection.mealie || selection.tandoor
+        val r = 32f
+        sourceBtn.background = if (active) Ui.pressable(Ui.round(Ui.ACCENT, r), r)
+        else Ui.pressable(Ui.round(Ui.SURFACE2, r, Ui.STROKE, 1f), r)
+        sourceBtn.color = if (active) Ui.ON_ACCENT else Ui.TEXT
+    }
+
+    private data class SourceOpt(val label: String, val isOn: (ChipSelection) -> Boolean, val apply: (ChipSelection) -> ChipSelection)
+
+    private fun sourceOptions(): List<SourceOpt> {
+        val out = ArrayList<SourceOpt>()
+        out += SourceOpt(tr("Toutes"), { !it.user && !it.community && !it.mealie && !it.tandoor },
+            { it.copy(user = false, community = false, mealie = false, tandoor = false) })
+        for (ch in selection.chips(a.app.recipes.index)) {
+            when (ch.kind) {
+                RecipeChip.Kind.USER, RecipeChip.Kind.COMMUNITY, RecipeChip.Kind.MEALIE, RecipeChip.Kind.TANDOOR ->
+                    out += SourceOpt(ch.label, { it.isOn(ch) }, { if (it.isOn(ch)) it else it.tap(ch) })
+                else -> {}
+            }
+        }
+        return out
+    }
+
+    private fun openSource(byKnob: Boolean) {
+        a.hideKeyboard()
+        val card = Ui.card(c, 28f, Ui.SURFACE2)
+        card.setPadding(Ui.u(28), Ui.u(24), Ui.u(28), Ui.u(24))
+        card.addView(Ui.text(c, tr("Source"), 24f, Ui.TEXT, Ui.MEDIUM), Ui.lp(b = 14))
+        val options = sourceOptions()
+        val active = options.indexOfFirst { it.isOn(selection) }.let { if (it >= 0) it else 0 }
+        val rows = ArrayList<View>()
+        for ((idx, opt) in options.withIndex()) {
+            val row = Ui.horizontal(c, Gravity.CENTER_VERTICAL)
+            row.minimumHeight = Ui.u(64)
+            row.setPadding(Ui.u(20), 0, Ui.u(20), 0)
+            val on = idx == active
+            row.background = Ui.pressable(Ui.round(if (on) Ui.ACCENT_DIM else Ui.SURFACE3, 32f), 32f)
+            row.addView(Ui.text(c, opt.label, 20f, if (on) Ui.ACCENT_INK else Ui.TEXT, Ui.MEDIUM), LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+            if (on) row.addView(Icon(c, Icon.Kind.CHECK, Ui.ACCENT_INK), LinearLayout.LayoutParams(Ui.u(26), Ui.u(26)))
+            row.isClickable = true
+            row.setOnClickListener { chooseSource(opt) }
+            card.addView(row, Ui.lp(b = 10))
+            rows += row
+        }
+        a.showOverlay(card, 440, spareMachineBar = true)
+        val focus = KnobFocus(card, object : KnobFocus.Slots {
+            override val size: Int get() = rows.size
+            override fun start(): Int = active
+            override fun usable(i: Int): Boolean = i in rows.indices
+            override fun mark(i: Int, on: Boolean) = KnobFocus.frame(rows[i], on, 32f)
+            override fun activate(i: Int) = chooseSource(options[i])
+        })
+        a.overlayKnob = MainActivity.OverlayKnob({ focus.turn(it) }, { focus.press() })
+        if (byKnob) focus.turn(0)
+    }
+
+    private fun chooseSource(opt: SourceOpt) {
+        a.closeOverlay()
+        selection = opt.apply(selection)
+        keep()
+        refreshSourceBtn()
+        buildChips()
+        enterScroll()
+        search()
     }
 
     /** Fenêtre du choix de l'ordre ; à la molette, le cadre y est tout de suite sur l'ordre actuel. */
@@ -335,17 +410,31 @@ class RecipesScreen(
         if (remembers) kept.selection = selection
     }
 
+    private fun visibleChips(): List<RecipeChip> =
+        selection.chips(a.app.recipes.index, a.app.recipes.weekCount > 0).filter {
+            it.kind != RecipeChip.Kind.USER && it.kind != RecipeChip.Kind.COMMUNITY && it.kind != RecipeChip.Kind.MEALIE &&
+                it.kind != RecipeChip.Kind.TANDOOR
+        }
+
     private fun buildChips() {
-        val before = chips.childCount
+        val before = chipViews.size
         chips.removeAllViews()
-        val repo = a.app.recipes
-        for (ch in selection.chips(repo.index, repo.weekCount > 0)) {
-            chips.addView(Ui.toggleChip(c, ch.label, selection.isOn(ch)) { tapChip(ch) }, Ui.lp(Ui.WRAP, Ui.WRAP, r = 10))
+        chipViews.clear()
+        visibleChipList.clear()
+        for (ch in visibleChips()) {
+            val v = Ui.toggleChip(c, ch.label, selection.isOn(ch)) { tapChip(ch) }
+            chips.addView(v, Ui.lp(Ui.WRAP, Ui.WRAP, r = 10))
+            chipViews += v
+            visibleChipList += ch
         }
         // Pastilles ajoutées ou retirées (catalogue chargé) : le cadre repart de zéro ; sinon il reste sur la sienne.
-        if (chips.childCount != before && knob.index >= 0) knob.reset()
-        else if (knob.shown && knob.index < chips.childCount) KnobFocus.frame(chips.getChildAt(knob.index), true, 40f, chipLit(knob.index))
+        if (chipViews.size != before && knob.index >= 0) knob.reset()
+        else if (knob.shown && knob.index in 3 until (3 + chipViews.size)) {
+            KnobFocus.frame(chipViews[knob.index - 3], true, 40f, chipLit(knob.index - 3))
+        }
+        val repo = a.app.recipes
         clearWeekBtn.visibility = if (selection.usage == RecipeChip.Kind.WEEK && repo.weekCount > 0) View.VISIBLE else View.GONE
+        refreshSourceBtn()
         refreshSort()
     }
 
@@ -362,14 +451,13 @@ class RecipesScreen(
 
     /** La pastille n° [i] est allumée (fond de la couleur d'accent). */
     private fun chipLit(i: Int): Boolean =
-        selection.chips(a.app.recipes.index).getOrNull(i)?.let { selection.isOn(it) } == true
+        visibleChipList.getOrNull(i)?.let { selection.isOn(it) } == true
 
     /** Une pastille allumée hors de vue (catégorie gardée de la dernière fois) est amenée à l'écran. */
     private fun showLitChip() {
         chipScroller.post {
-            val repo = a.app.recipes
-            val lit = selection.chips(repo.index, repo.weekCount > 0).indexOfLast { selection.isOn(it) }
-            val chip = chips.getChildAt(lit) ?: return@post
+            val lit = visibleChipList.indexOfLast { selection.isOn(it) }
+            val chip = chipViews.getOrNull(lit) ?: return@post
             val right = chip.right + Ui.u(24) - chipScroller.width
             if (right > chipScroller.scrollX) chipScroller.scrollTo(right, 0)
         }
@@ -541,31 +629,38 @@ class RecipesScreen(
      * Level 2: forward walks through recipes; backward walks to [entryCard], then jumps into sort/chips.
      */
     private inner class ListKnob : KnobFocus.Slots {
-        private val chipCount: Int get() = chips.childCount
-        private val sortSlot: Int get() = chipCount
+        private val sourceSlot = 0
+        private val sortSlot = 1
+        private val newSlot = 2
+        private val chipsStart = 3
+        private val chipCount: Int get() = chipViews.size
+        private val cardsStart: Int get() = chipsStart + chipCount
         private val filtersShown: Boolean get() = filtersRow?.visibility == View.VISIBLE
-        override val size: Int get() = chipCount + 1 + results.size
+        override val size: Int get() = cardsStart + results.size
         override fun start(): Int = when {
-            results.isNotEmpty() -> sortSlot + 1 + entryCard.coerceIn(0, results.size - 1)
-            filtersShown -> 0
-            else -> -1
+            results.isNotEmpty() -> cardsStart + entryCard.coerceIn(0, results.size - 1)
+            filtersShown && chipCount > 0 -> chipsStart
+            else -> sourceSlot
         }
         override fun usable(i: Int): Boolean = when {
             i < 0 -> false
-            i < chipCount -> filtersShown
-            i == sortSlot -> filtersShown && sortButton.isEnabled
-            else -> (i - sortSlot - 1) in entryCard until results.size
+            i == sourceSlot || i == newSlot -> true
+            i == sortSlot -> sortButton.isEnabled
+            i < cardsStart -> filtersShown
+            else -> (i - cardsStart) in entryCard until results.size
         }
         override fun mark(i: Int, on: Boolean) {
             when {
-                i < chipCount -> {
-                    val chip = chips.getChildAt(i)
-                    KnobFocus.frame(chip, on, 40f, chipLit(i))
+                i == sourceSlot -> KnobFocus.frame(sourceBtn, on, 32f)
+                i == sortSlot -> KnobFocus.frame(sortButton, on, 32f)
+                i == newSlot -> KnobFocus.frame(newRecipeBtn, on, 32f)
+                i < cardsStart -> {
+                    val chip = chipViews[i - chipsStart]
+                    KnobFocus.frame(chip, on, 40f, chipLit(i - chipsStart))
                     if (on) showChip(chip)
                 }
-                i == sortSlot -> KnobFocus.frame(sortButton, on, 28f)
                 else -> {
-                    val pos = i - sortSlot - 1
+                    val pos = i - cardsStart
                     framedCard = if (on) pos else -1
                     refreshFrames()
                     if (on) follow(pos)
@@ -574,9 +669,11 @@ class RecipesScreen(
         }
         override fun activate(i: Int) {
             when {
-                i < chipCount -> (selection.chips(a.app.recipes.index, a.app.recipes.weekCount > 0).getOrNull(i))?.let { tapChip(it) }
+                i == sourceSlot -> openSource(byKnob = true)
                 i == sortSlot -> openSort(byKnob = true)
-                else -> open(i - sortSlot - 1)
+                i == newSlot -> openNewRecipe()
+                i < cardsStart -> visibleChipList.getOrNull(i - chipsStart)?.let { tapChip(it) }
+                else -> open(i - cardsStart)
             }
         }
     }
@@ -701,6 +798,7 @@ class RecipesScreen(
         val lang = e.language.substringBefore('-')
         return if (e.source == RecipeSource.USER) tr("Perso")
         else if (e.source == RecipeSource.MEALIE) "Mealie"
+        else if (e.source == RecipeSource.TANDOOR) "Tandoor"
         else if (e.source == RecipeSource.COMMUNITY && lang == I18n.code.substringBefore('-')) ""
         else lang.uppercase()
     }

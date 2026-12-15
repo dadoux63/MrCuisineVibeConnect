@@ -128,6 +128,24 @@ object McOnline {
         return languageFor(uiCode)
     }
 
+    /**
+     * Langue du catalogue Lidl à figer au démarrage, ou null. Une langue d'interface ajoutée par une mise à jour
+     * (l'italien, le portugais…) change la langue « automatique » des recettes d'un robot dont l'interface suit le
+     * système : sans cette règle, la synchro suivante remplacerait son catalogue (et les favoris posés dessus) par
+     * celui de la nouvelle langue, sans prévenir. On garde la langue du catalogue déjà téléchargé ; la personne la
+     * change dans les Réglages (« Langue des recettes »). Pas concernés : interface choisie à la main ([uiSetting]),
+     * langue des recettes choisie à la main ([recipeSetting]), robot encore sans catalogue ([hasRecipes]).
+     * [indexLanguage] : la langue de l'index des recettes en ligne (« fr-FR », ou « fr-FR|appareil »).
+     */
+    fun keptCatalogueLanguage(uiSetting: String?, uiCode: String, recipeSetting: String?, indexLanguage: String, hasRecipes: Boolean): String? {
+        if (!uiSetting.isNullOrBlank() && uiSetting != "auto") return null
+        if (!recipeSetting.isNullOrBlank() && recipeSetting.trim() != "auto") return null
+        if (!hasRecipes) return null
+        val stored = indexLanguage.substringBefore('|')
+        if (stored == "auto" || stored !in RECIPE_LANGUAGES) return null
+        return stored.takeIf { it != languageFor(uiCode) }
+    }
+
     class Entry(
         val apiId: Long,
         val updated: String,

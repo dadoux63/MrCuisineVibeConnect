@@ -789,12 +789,12 @@ step_flash_twrp() {
   local twrp project
   state_has done-backup || fail "Run 'backup' first: never flash without the backups."
   # The guide's TWRP carries a kernel built for project l706_dfbh_v_695: on another board (spm188a:
-  # SKMC 1100 A1, and SKMC 1200 D4 too) it starts without touch. Unlike the label, the backup knows.
+  # SKMC 1100 A1, and SKMC 1200 D4 and E5 too) it starts without touch. Unlike the label, the backup knows.
   if ! state_has twrp-own-kernel-sha256; then
     project=$(robot_project "$BACKUP/boot-original.img")
     case "$project" in
       (l706_dfbh_v_695) say "Robot kernel built for project l706_dfbh_v_695 (SKMC 1200): the guide's TWRP suits it." ;;
-      (spm188a) fail "This robot's kernel was built for project spm188a (SKMC 1100 A1, SKMC 1200 D4): the guide's TWRP would start without touch. Nothing was written. Run 'own-twrp', then 'flash-twrp' again." ;;
+      (spm188a) fail "This robot's kernel was built for project spm188a (SKMC 1100 A1, SKMC 1200 D4/E5): the guide's TWRP would start without touch. Nothing was written. Run 'own-twrp', then 'flash-twrp' again." ;;
       (*) fail "This robot's kernel was built for project '${project:-not found}', a board this guide does not know. Nothing was written. Check the label (a Smart is different hardware: stop). For another Monsieur Cuisine Connect, run 'own-twrp' (TWRP around the robot's own kernel), then 'flash-twrp' again, and report the model and the project in an issue." ;;
     esac
   fi

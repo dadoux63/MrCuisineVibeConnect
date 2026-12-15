@@ -21,8 +21,8 @@ import org.junit.Test
 
 /** POST /api/machine/start : la règle du lancement d'une cuisson manuelle depuis un téléphone. */
 class CompanionStartTest {
-    private class Setup(enabled: Boolean = true) {
-        val f = HubFixture()
+    private class Setup(enabled: Boolean = true, requireBowl: Boolean = false) {
+        val f = HubFixture(requireBowl = requireBowl)
         val token = f.pair()
         val phone = f.hub.pairing.authenticate(token)!!
 
@@ -139,10 +139,12 @@ class CompanionStartTest {
         t.f.hub.updateMachine(Snaps.idle().copy(lidOpen = true))
         assertEquals("Fermez le couvercle sur le robot", t.state().can.start.reason)
         refused(t, body(), "lid")
-        t.f.hub.updateMachine(Snaps.idle().copy(lidOpen = true, bowlRemoved = true))
-        refused(t, body(), "bowl")
-        t.f.hub.updateMachine(Snaps.idle().copy(bowlDetected = false))
-        refused(t, body(), "bowl")
+        // Le bol n'est exigé que si le robot l'exige (« Exiger la détection du bol ») : sinon le couvercle répond seul.
+        val b = Setup(requireBowl = true)
+        b.f.hub.updateMachine(Snaps.idle().copy(lidOpen = true, bowlRemoved = true))
+        refused(b, body(), "bowl")
+        b.f.hub.updateMachine(Snaps.idle().copy(bowlDetected = false))
+        refused(b, body(), "bowl")
     }
 
     @Test fun settingsOutsideTheRobotScreenBoundsAreRefusedNeverClamped() {

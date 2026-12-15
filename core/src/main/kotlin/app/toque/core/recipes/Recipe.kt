@@ -28,7 +28,7 @@ import app.toque.core.robot.RobotProfiles
  * COMMUNITY : recettes de la communauté, venues de toqueapp.org (identifiants « toqueapp-N ») ;
  * MEALIE : recettes d'un serveur Mealie auto-hébergé, en lecture seule (identifiants « mealie-<uuid> »).
  */
-enum class RecipeSource { IMPORTED, USER, COMMUNITY, MEALIE }
+enum class RecipeSource { IMPORTED, USER, COMMUNITY, MEALIE, TANDOOR }
 
 data class Ingredient(
     val qty: String = "",

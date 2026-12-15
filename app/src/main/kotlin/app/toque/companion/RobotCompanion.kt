@@ -62,7 +62,10 @@ class RobotCompanion(private val app: ToqueApp) {
 
     val hub: CompanionHub = CompanionHub(RobotHost(app, main, { name -> fireRemoteStart(name) }, { stopGuidedRecipe() },
         { accent, light -> appearanceFromPhone(accent, light) }),
-        store = FileStore(File(dir, "telephones.json")), log = { line -> app.log.write("compagnon", line) })
+        store = FileStore(File(dir, "telephones.json")),
+        // Même réglage que ControllerConfig(requireBowl) dans MachineService : tenir les deux à jour ensemble.
+        requireBowl = app.prefs.requireBowl,
+        log = { line -> app.log.write("compagnon", line) })
 
     init {
         hub.setRemoteStart(app.prefs.remoteStart)
@@ -105,6 +108,9 @@ class RobotCompanion(private val app: ToqueApp) {
         if (r.ok) app.log.write("compagnon", "apparence changée depuis un téléphone")
         return r
     }
+
+    /** Réglage « Exiger la détection du bol » : appelé quand il change sur le robot, en même temps que le contrôleur. */
+    fun setRequireBowl(on: Boolean) = hub.setRequireBowl(on)
 
     /** Réglage « Lancement depuis le téléphone » : enregistré et donné au hub (la permission change aussitôt). */
     fun setRemoteStart(on: Boolean) {

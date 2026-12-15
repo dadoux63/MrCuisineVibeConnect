@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Self-hosted recipe servers (Tandoor, Mealie) often use a home CA: trust the CAs the
+     user installed on the device as well as the system ones (Android 7 and later; Android 6,
+     the Connect's, already trusts them and ignores this file).
+     Plain HTTP stays allowed, as without this file: Mealie or Tandoor at http://192.168.x.x,
+     the time-zone lookup and the connectivity check of TimeSync use it. With
+     cleartextTrafficPermitted="false", the Smart (Android 8.1) would lose all three. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

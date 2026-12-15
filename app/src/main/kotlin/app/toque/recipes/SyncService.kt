@@ -34,6 +34,9 @@ class SyncService : IntentService("toque-synchro") {
         // Mealie (serveur relié) : de même.
         if ((d.run || d == AutoSync.Decision.NOT_DUE) && app.prefs.autoSync && app.prefs.mealieLinked &&
             System.currentTimeMillis() - app.prefs.mealieLastMs >= AutoSync.MIN_GAP_MS) app.mealie.syncNow()
+        // Tandoor (linked server): likewise.
+        if ((d.run || d == AutoSync.Decision.NOT_DUE) && app.prefs.autoSync && app.prefs.tandoorLinked &&
+            System.currentTimeMillis() - app.prefs.tandoorLastMs >= AutoSync.MIN_GAP_MS) app.tandoor.syncNow()
     }
 
     companion object {
