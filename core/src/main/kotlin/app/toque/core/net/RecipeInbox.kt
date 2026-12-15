@@ -171,7 +171,7 @@ class RecipeInbox(
         val auth = header("Authorization")
         val given = if (auth.startsWith("Bearer ", ignoreCase = true)) auth.substring(7).trim() else ""
         val expected = token()
-        if (expected.length < StatusServer.MIN_TOKEN ||
+        if (expected.length < MIN_TOKEN ||
             !MessageDigest.isEqual(given.toByteArray(StandardCharsets.UTF_8), expected.toByteArray(StandardCharsets.UTF_8)))
             return send(c, Reply.error(401, "jeton absent ou faux"), "WWW-Authenticate: Bearer\r\n", plain)
 
@@ -304,6 +304,15 @@ class RecipeInbox(
 
         const val API = "/api/v1/recipes"
         const val DEFAULT_PORT = 8767
+        /** Longueur minimale du jeton (celui de [newToken] en a 32). */
+        const val MIN_TOKEN = 16
+
+        /** Jeton aléatoire de 128 bits, en hexadécimal (32 caractères, facile à recopier). */
+        fun newToken(random: java.security.SecureRandom = java.security.SecureRandom()): String {
+            val b = ByteArray(16)
+            random.nextBytes(b)
+            return b.joinToString("") { String.format("%02x", it) }
+        }
         /** Une page Cookomix complète pèse quelques centaines de Ko. */
         const val MAX_BODY = 4 * 1024 * 1024
         const val MAX_HEAD = 8 * 1024

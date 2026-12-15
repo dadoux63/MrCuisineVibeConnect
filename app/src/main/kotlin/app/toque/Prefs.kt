@@ -299,21 +299,9 @@ class Prefs(context: Context) {
     /** Son joué quand la quantité à peser est atteinte (voir Sounds.WEIGH_SOUNDS). */
     var weighSound: String by stringPref("weighSound", "ding")
     /**
-     * Domotique : serveur d'état en lecture seule (Home Assistant), éteint par défaut.
-     * Le jeton est créé au premier allumage ; « Nouveau jeton » le remplace.
+     * Jeton de la réception de recettes (page 8767, Cookomix et Jow). La clé garde son ancien nom
+     * (« homeToken », de l'ancien serveur domotique 8766) pour que les raccourcis du téléphone restent bons.
      */
-    var homeEnabled: Boolean
-        get() = p.getBoolean("homeEnabled", false)
-        set(v) {
-            p.edit().putBoolean("homeEnabled", v).commit()
-        }
-
-    var homePort: Int
-        get() = p.getInt("homePort", app.toque.core.net.StatusServer.DEFAULT_PORT)
-        set(v) {
-            p.edit().putInt("homePort", v).commit()
-        }
-
     var homeToken: String
         get() = p.getString("homeToken", "") ?: ""
         set(v) {
@@ -322,7 +310,7 @@ class Prefs(context: Context) {
 
     /**
      * Recevoir l'adresse d'une recette Cookomix depuis le téléphone (page web et API sur le réseau
-     * local, port [app.toque.core.net.RecipeInbox.DEFAULT_PORT]), éteint par défaut. Même jeton que la domotique.
+     * local, port [app.toque.core.net.RecipeInbox.DEFAULT_PORT]), éteint par défaut.
      */
     var cookomixInbox: Boolean
         get() = p.getBoolean("cookomixInbox", false)

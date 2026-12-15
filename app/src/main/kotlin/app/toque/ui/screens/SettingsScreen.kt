@@ -24,7 +24,7 @@ import app.toque.core.i18n.I18n
 import app.toque.core.i18n.tr
 import app.toque.core.machine.RootShell
 import app.toque.core.machine.Snapshot
-import app.toque.core.net.StatusServer
+import app.toque.core.net.RecipeInbox
 import app.toque.core.robot.Feature
 import app.toque.core.robot.RobotProfiles
 import app.toque.core.time.ZoneLookup
@@ -105,7 +105,6 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
     private lateinit var adbDot: View
     private lateinit var modeText: TextView
     private var unsubCompanion: (() -> Unit)? = null
-    private lateinit var homeText: TextView
     private lateinit var inboxText: TextView
     private var settingTime = false
     private var mode = a.prefs.mode
@@ -579,10 +578,14 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
             CookomixInbox.apply(a.app)
             renderInbox()
         }, Ui.lp(t = 8))
-        p.addView(hint(tr("Ouvrez l'adresse ci-dessous sur le téléphone (même Wi-Fi), collez l'adresse d'une recette Cookomix : le robot la convertit et l'ajoute ici. Une recette à la fois, pour votre usage personnel. Même jeton que la domotique.")),
+        p.addView(hint(tr("Ouvrez l'adresse ci-dessous sur le téléphone (même Wi-Fi), collez l'adresse d'une recette Cookomix : le robot la convertit et l'ajoute ici. Une recette à la fois, pour votre usage personnel.")),
             Ui.lp(t = 4))
         inboxText = hint("").apply { setTextIsSelectable(true) }
-        p.addView(inboxText, Ui.lp(t = 8, b = 8))
+        // Nouveau jeton : l'ancien est refusé aussitôt (raccourcis du téléphone à refaire).
+        p.addView(setting(inboxText, Ui.button(c, tr("Nouveau jeton"), Ui.Style.SECONDARY, Icon.Kind.SYNC, height = 52, textSize = 18f) {
+            a.prefs.homeToken = RecipeInbox.newToken()
+            renderInbox()
+        }), Ui.lp(t = 8, b = 8))
         renderInbox()
         // Recette reçue : recalculée pour le foyer (le même réglage que le − / + de la recette).
         val people = (1..12).map { it.toString() to tr("%d pers.", it) }
@@ -916,26 +919,6 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         renderModes()
         line(p)
 
-        // Domotique : état en lecture seule pour Home Assistant (aucune commande à distance).
-        group(p, tr("Domotique"))
-        p.addView(toggle(tr("Publier l'état sur le réseau local"), a.prefs.homeEnabled) { on ->
-            if (on && a.prefs.homeToken.length < StatusServer.MIN_TOKEN) a.prefs.homeToken = StatusServer.newToken()
-            a.prefs.homeEnabled = on
-            a.machine.reconfigure { a.refusal(it) }
-            renderHome()
-        }, Ui.lp(t = 8))
-        p.addView(hint(tr("Lecture seule : température, vitesse, poids, couvercle, bol, programme et temps restant. Personne ne peut lancer, arrêter ni régler le robot par le réseau. À n'activer que sur un Wi-Fi de confiance.")),
-            Ui.lp(t = 4))
-        homeText = hint("").apply { setTextIsSelectable(true) }
-        p.addView(setting(homeText, Ui.button(c, tr("Nouveau jeton"), Ui.Style.SECONDARY, Icon.Kind.SYNC, height = 52, textSize = 18f) {
-            a.prefs.homeToken = StatusServer.newToken()
-            if (a.prefs.homeEnabled) a.machine.reconfigure { a.refusal(it) }
-            renderHome()
-            renderInbox()
-        }), Ui.lp(t = 8, b = 8))
-        renderHome()
-        line(p)
-
         // Les outils, deux par ligne (une ligne incomplète laisse son dernier prendre toute la largeur).
         val adb = tr("ADB par Wi-Fi")
         val tools = listOf<Pair<String, () -> Unit>>(
@@ -985,12 +968,6 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
             isAllCaps = true
             letterSpacing = 0.08f
         }, Ui.lp(t = 14, b = 2))
-    }
-
-    /** Adresse et jeton à recopier dans Home Assistant. */
-    private fun renderHome() {
-        homeText.text = if (!a.prefs.homeEnabled) tr("Désactivé.")
-        else tr("Adresse : %s · port %d\nJeton : %s", localAddress() ?: "?", a.prefs.homePort, a.prefs.homeToken)
     }
 
     /** Adresse à ouvrir sur le téléphone ; le jeton est dans le fragment (#), jamais envoyé sur le réseau par le navigateur. */

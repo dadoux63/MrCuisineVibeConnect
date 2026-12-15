@@ -8,7 +8,6 @@ import android.widget.Toast
 import app.toque.ToqueApp
 import app.toque.core.i18n.tr
 import app.toque.core.net.RecipeInbox
-import app.toque.core.net.StatusServer
 import app.toque.core.recipes.Cookomix
 import app.toque.core.recipes.Jow
 import app.toque.core.recipes.Portions
@@ -44,7 +43,7 @@ object CookomixInbox {
         server?.stop()
         server = null
         if (!want) return
-        if (app.prefs.homeToken.length < StatusServer.MIN_TOKEN) app.prefs.homeToken = StatusServer.newToken()
+        if (app.prefs.homeToken.length < RecipeInbox.MIN_TOKEN) app.prefs.homeToken = RecipeInbox.newToken()
         val s = RecipeInbox(
             port = RecipeInbox.DEFAULT_PORT,
             token = { app.prefs.homeToken },
