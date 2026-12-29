@@ -285,7 +285,7 @@ distributions pas encore essayées.
 - **Minuteurs de cuisine** : trois au plus en même temps, chacun avec un nom si on veut, le temps restant et la
   durée demandée.
 - **Assistant IA** (*Réglages › Assistant IA*, coupé par défaut) : chercher à la voix, et faire créer ou modifier
-  une recette par OpenAI ou Mistral quand aucune ne convient, avec vos régimes. Vous mettez votre propre clé API,
+  une recette par OpenAI, Mistral ou Anthropic (Claude) quand aucune ne convient, avec vos régimes. Vous mettez votre propre clé API,
   gardée chiffrée sur le robot, et c'est le fournisseur qui vous facture. Le microphone n'écoute que pendant que
   l'écran d'enregistrement est ouvert. Une recette IA passe par les mêmes règles de sécurité que les autres, ne
   lance jamais rien d'elle-même, et chaque étape machine demande une confirmation à l'écran à chaque cuisson.
@@ -344,7 +344,7 @@ s'arrête si vous les bloquez. Les téléphones (Toque Compagnon) n'utilisent qu
 | Votre serveur Mealie, si vous en avez réglé un | Recettes Mealie | Pas de recettes Mealie |
 | Votre serveur Tandoor, si vous en avez réglé un | Recettes Tandoor | Pas de recettes Tandoor |
 | Votre serveur MQTT, si vous l'avez activé | État du robot pour Home Assistant | Rien n'est publié |
-| `api.openai.com`, `api.mistral.ai`, seulement avec l'assistant IA activé et votre propre clé | Recherche vocale, recettes IA et leurs images, rangement de la liste de courses | Pas d'assistant IA |
+| `api.openai.com`, `api.mistral.ai`, `api.anthropic.com`, seulement avec l'assistant IA activé et votre propre clé | Recherche vocale, recettes IA et leurs images, rangement de la liste de courses | Pas d'assistant IA |
 
 ## Sécurité : ce qui change par rapport à l'appli d'origine
 

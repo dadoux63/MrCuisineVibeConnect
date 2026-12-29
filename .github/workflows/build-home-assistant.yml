@@ -31,3 +31,22 @@ jobs:
           path: |
             Toque-${{ github.ref_name }}.apk
             Toque-${{ github.ref_name }}.apk.sha256
+
+  # Essais des écrans (Robolectric), à part pour ne pas retarder l'APK.
+  app-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: App tests (AI assistant)
+        run: ./gradlew --no-daemon :app:testDebugUnitTest --tests '*AiAssistantTest*' --tests '*AiKey*'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: essais-ecrans
+          path: |
+            app/build/reports/tests
+            app/build/test-results

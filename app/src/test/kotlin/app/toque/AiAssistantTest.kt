@@ -296,8 +296,8 @@ class AiAssistantTest {
         // Les clés en tête de page : une ligne par fournisseur, son état, et un vrai bouton.
         assertNotNull(findShown("OpenAI"))
         assertNotNull(findShown("Mistral"))
-        assertEquals(2, findAll(decor, "Kein Key").count { shown(it) })
-        assertEquals(2, findAll(decor, "API-Key eingeben").count { shown(it) })
+        assertEquals(3, findAll(decor, "Kein Key").count { shown(it) })
+        assertEquals(3, findAll(decor, "API-Key eingeben").count { shown(it) })
         assertNull(findShown("Key gespeichert"))
         shot("90-ki-einstellungen")
         // Le bouton ouvre la clé de ce fournisseur (ici le premier, OpenAI) : QR code pour le téléphone, ou saisie sur le robot.
@@ -769,7 +769,7 @@ class AiAssistantTest {
         activity.push(SettingsScreen(activity, SettingsScreen.Family.AI))
         idle(3)
         assertEquals(1, findAll(decor, "Key gespeichert").count { shown(it) })
-        assertEquals(1, findAll(decor, "Kein Key").count { shown(it) })
+        assertEquals(2, findAll(decor, "Kein Key").count { shown(it) })
         assertNotNull(findShown("Key ändern"))
         assertNotNull(findShown("API-Key eingeben"))
         scrollTo("Modelle")
@@ -818,6 +818,65 @@ class AiAssistantTest {
         assertNotNull(findShown("Per Text ändern"))
         assertNull(findShown("Per Sprache ändern"))
         assertNull(findShown("Tippen, um ein Bild zu erstellen"))
+    }
+
+    /** Une clé Anthropic seule : Claude est pris pour le texte sans réglage, et ce qu'il ne sait pas faire disparaît. */
+    @Test fun aClaudeKeyAloneIsEnoughForTheTextAndHidesVoiceAndImages() {
+        val app = start()
+        I18n.select("de")
+        val prefs = app.getSharedPreferences("toque-ai", android.content.Context.MODE_PRIVATE)
+        prefs.edit().clear().putBoolean("cloud", true).commit()
+        val s = AiSettings(app)
+        val claude = AiProviders.ANTHROPIC
+        // Aucune clé : rien n'est décidé, tout reste proposé.
+        assertSame(AiProviders.OPENAI, s.textProvider)
+        assertTrue(s.speechOffered && s.imagesOffered)
+
+        val recipes = RecipesScreen(activity)
+        activity.push(recipes)
+        idle(3)
+        assertEquals(1, described(recipes.view, "Sprachsuche").count { shown(it) })
+
+        // La clé d'Anthropic est saisie : au retour sur la recherche, le micro n'y est plus.
+        val settings = SettingsScreen(activity, SettingsScreen.Family.AI)
+        activity.push(settings)
+        idle(3)
+        prefs.edit().putString("encryptedKey.anthropic", "essai").commit()
+        activity.back()
+        idle(3)
+        assertSame(recipes, activity.current)
+        assertEquals(0, described(recipes.view, "Sprachsuche").count { shown(it) })
+        assertSame(claude, s.textProvider)
+        assertEquals("claude-sonnet-5-6", s.textModel)
+        assertEquals("claude-haiku-5-5", s.searchModel)
+        assertTrue(s.textReady)
+        assertFalse(s.speechReady || s.imageReady || s.speechOffered || s.imagesOffered)
+        activity.home()
+        idle(3)
+
+        // Les réglages : Claude et ses modèles, ni voix ni image.
+        activity.push(SettingsScreen(activity, SettingsScreen.Family.AI))
+        idle(3)
+        assertNotNull(findShown("Anthropic (Claude)"))
+        scrollTo("Modelle")
+        assertNotNull(findShown("Anbieter für Text"))
+        assertNotNull(findShown("claude-sonnet-5-6"))
+        for (hidden in listOf("Anbieter für Sprache", "Sprachsuche", "Mikrofonsensitivität", "Bildmodell"))
+            assertNull(hidden, findShown(hidden))
+        shot("90c-ki-einstellungen-claude")
+        activity.home()
+        idle(3)
+
+        // Un choix fait dans les réglages passe avant la clé trouvée ; une clé OpenAI rend la voix et les images.
+        s.textProvider = AiProviders.OPENAI
+        assertSame(AiProviders.OPENAI, s.textProvider)
+        s.textProvider = claude
+        prefs.edit().putString("encryptedKey", "essai").commit()
+        assertSame(claude, s.textProvider)
+        assertTrue(s.speechOffered && s.imagesOffered)
+        // Sans choix, la clé OpenAI d'une installation existante garde le comportement d'avant.
+        prefs.edit().remove("textProvider").commit()
+        assertSame(AiProviders.OPENAI, s.textProvider)
     }
 
     @Test fun dietsAreChosenInTheSettingsAndAnnouncedBeforeSending() {

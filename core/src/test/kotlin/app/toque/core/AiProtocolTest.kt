@@ -115,12 +115,11 @@ class AiProtocolTest {
 
     /** Chaque fournisseur a son hôte, ses modèles, et un petit modèle pour la recherche. */
     @Test fun providersKeepTheirOwnHostAndModels() {
-        assertEquals(listOf("openai", "mistral"), AiProviders.all.map { it.id })
-        assertEquals(2, AiProviders.all.map { it.host }.toSet().size)
+        assertEquals(listOf("openai", "mistral", "anthropic"), AiProviders.all.map { it.id })
+        assertEquals(3, AiProviders.all.map { it.host }.toSet().size)
         for (p in AiProviders.all) {
             assertTrue(p.id, Regex("api\\.[a-z]+\\.(com|ai)").matches(p.host))
             assertTrue(p.recipe in p.text)
-            assertTrue(p.transcription.isNotEmpty())
             // La recherche part au modèle le moins cher du fournisseur, même quand il n'est pas proposé pour les recettes.
             assertEquals((p.text + p.search).minByOrNull { AiModels.searchCost(it)!! }, p.search)
             for (m in p.text) assertNotNull(m, AiModels.textRates(m))
@@ -131,7 +130,49 @@ class AiProtocolTest {
         // L'image n'est proposée que là où elle existe.
         assertEquals(listOf(AiProviders.OPENAI), AiProviders.forImages)
         assertEquals(AiProviders.all, AiProviders.forText)
-        assertEquals(AiProviders.all, AiProviders.forSpeech)
+        // Claude ne transcrit pas la voix : il n'est proposé que pour le texte.
+        assertEquals(listOf(AiProviders.OPENAI, AiProviders.MISTRAL), AiProviders.forSpeech)
+    }
+
+    /** Anthropic : schéma imposé, effort toujours écrit, rien de ce que l'API refuse ; seule une réponse terminée est lue. */
+    @Test fun anthropicRequestsCarryTheSchemaAndAnswersAreReadStrictly() {
+        val schemas = mapOf(AiProtocol.Ask.SEARCH to AiProtocol.searchSchema, AiProtocol.Ask.RECIPE to AiProtocol.recipeSchema,
+            AiProtocol.Ask.TIDY to AiProtocol.tidySchema)
+        val caps = mapOf(AiProtocol.Ask.SEARCH to AiProtocol.SEARCH_REASONING_TOKENS, AiProtocol.Ask.RECIPE to AiProtocol.RECIPE_TOKENS,
+            AiProtocol.Ask.TIDY to AiProtocol.TIDY_TOKENS)
+        for (ask in AiProtocol.Ask.values()) {
+            val body = Json.parse(AiProtocol.anthropicRequest("claude-sonnet-5-6", "consignes", "demande", ask)) as Map<*, *>
+            // Ni « temperature » ni « thinking » : l'API refuse la première, et la seconde ne se coupe pas.
+            assertEquals(setOf("model", "max_tokens", "system", "messages", "output_config"), body.keys)
+            assertEquals("claude-sonnet-5-6", body["model"])
+            assertEquals(caps[ask]!!.toLong(), body["max_tokens"])
+            assertEquals("consignes", body["system"])
+            assertEquals(listOf(mapOf("role" to "user", "content" to "demande")), body["messages"])
+            assertEquals(mapOf("effort" to "low", "format" to mapOf("type" to "json_schema",
+                "schema" to Json.parse(Json.write(schemas[ask])))), body["output_config"])
+        }
+
+        fun answer(reason: String, vararg blocks: Map<String, String>) =
+            Json.write(mapOf("type" to "message", "content" to blocks.toList(), "stop_reason" to reason))
+        val thinking = mapOf("type" to "thinking", "thinking" to "", "signature" to "x")
+        val search = """{"query":"soupe","ingredients":["courge"],"exclude":[],"maxMinutes":0,"diet":"any","servings":0}"""
+        val text = AiProtocol.anthropicText(answer("end_turn", thinking, mapOf("type" to "text", "text" to search)))
+        assertEquals(listOf("courge"), AiProtocol.parseSearch(text).ingredients)
+        // Coupée, refusée ou hors du schéma : jamais lue, même si le JSON a l'air entier.
+        for (reason in listOf("max_tokens", "refusal", "schema_enforcement_failed", "pause_turn"))
+            assertTrue(reason, runCatching { AiProtocol.anthropicText(answer(reason, mapOf("type" to "text", "text" to search))) }.isFailure)
+        assertTrue(runCatching { AiProtocol.anthropicText(answer("end_turn", thinking)) }.isFailure)
+        assertTrue(runCatching { AiProtocol.anthropicText("<html>") }.isFailure)
+
+        // Une recette de Claude passe par la même relecture que les autres ; les tarifs donnent une estimation.
+        assertEquals(0.034, AiModels.recipeCost(AiProviders.ANTHROPIC.recipe)!!, 1e-9)
+        val credit = """{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."},"request_id":"req_1"}"""
+        assertEquals("Erreur du service IA (400).\ninvalid_request_error · Your credit balance is too low to access the Anthropic API.",
+            AiProtocol.refusalText(400, "Anthropic (Claude)", credit))
+        assertEquals("Anthropic (Claude) a refusé la clé API.", AiProtocol.refusalText(401, "Anthropic (Claude)", credit))
+        assertFalse("api03" in AiProtocol.errorSummary("""{"type":"error","error":{"type":"x","message":"key sk-ant-api03-abc_DEF-123 invalid"}}"""))
+        val models = """{"data":[{"type":"model","id":"claude-sonnet-5-6"},{"type":"model","id":"claude-haiku-5-5"}],"has_more":false}"""
+        assertEquals(listOf("claude-opus-5-6"), AiProtocol.missingModels(AiProviders.ANTHROPIC, models))
     }
 
     /** Mistral : même schéma, mêmes plafonds ; un effort que chaque modèle accepte ; réponse en chaîne ou en morceaux. */

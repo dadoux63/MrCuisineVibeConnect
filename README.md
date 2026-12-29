@@ -270,7 +270,7 @@ distributions not tested yet.
   programs*, off by default.
 - **Kitchen timers**: up to three at once, each with an optional name, its time left and the time it was set to.
 - **AI assistant** (*Settings › AI assistant*, off by default): search by voice, and have a recipe created or
-  changed by OpenAI or Mistral when none fits, with your diets. You bring your own API key, kept encrypted on the
+  changed by OpenAI, Mistral or Anthropic (Claude) when none fits, with your diets. You bring your own API key, kept encrypted on the
   robot, and the provider bills you. The microphone only listens while the recording screen is open. An AI recipe
   goes through the same safety rules as any other, never starts anything by itself, and each machine step asks for
   a confirmation on the screen at every cooking.
@@ -325,7 +325,7 @@ if you block them. The phones (Toque Compagnon) only use the local network: port
 | Your Mealie server, if you set one | Mealie recipes | No Mealie recipes |
 | Your Tandoor server, if you set one | Tandoor recipes | No Tandoor recipes |
 | Your MQTT broker, if you turned it on | The robot's state for Home Assistant | Nothing is published |
-| `api.openai.com`, `api.mistral.ai`, only with the AI assistant on and your own key | Voice search, AI recipes and their pictures, tidying the shopping list | No AI assistant |
+| `api.openai.com`, `api.mistral.ai`, `api.anthropic.com`, only with the AI assistant on and your own key | Voice search, AI recipes and their pictures, tidying the shopping list | No AI assistant |
 
 ## Safety: what changes compared to the stock app
 

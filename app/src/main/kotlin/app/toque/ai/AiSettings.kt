@@ -33,8 +33,16 @@ internal class AiSettings(context: Context) {
     var speechProvider: AiProvider
         get() = AiProviders.of(p.getString("speechProvider", null)).takeIf { it in AiProviders.forSpeech } ?: AiProviders.OPENAI
         set(value) { require(value in AiProviders.forSpeech); p.edit().putString("speechProvider", value.id).apply() }
+    /**
+     * Tant que rien n'a été choisi, une clé Anthropic sans clé OpenAI suffit à désigner Claude : il ne sert qu'au
+     * texte, il n'y a donc rien d'autre à régler. Un choix fait dans les réglages est toujours respecté.
+     */
     var textProvider: AiProvider
-        get() = AiProviders.of(p.getString("textProvider", null)).takeIf { it in AiProviders.forText } ?: AiProviders.OPENAI
+        get() {
+            val chosen = p.getString("textProvider", null)
+            if (chosen == null && !hasKey(AiProviders.OPENAI) && hasKey(AiProviders.ANTHROPIC)) return AiProviders.ANTHROPIC
+            return AiProviders.of(chosen).takeIf { it in AiProviders.forText } ?: AiProviders.OPENAI
+        }
         set(value) { require(value in AiProviders.forText); p.edit().putString("textProvider", value.id).apply() }
     val imageProvider: AiProvider get() = AiProviders.OPENAI
 
@@ -107,6 +115,15 @@ internal class AiSettings(context: Context) {
     val speechReady: Boolean get() = gap(speechProvider) == null
     val textReady: Boolean get() = gap(textProvider) == null
     val imageReady: Boolean get() = gap(imageProvider) == null
+
+    /**
+     * La voix ou l'image ont-elles leur place à l'écran ? Oui sans aucune clé (rien n'est encore décidé, et le
+     * bouton mène à la saisie de la clé), ou si une clé enregistrée est celle d'un fournisseur qui sait le faire.
+     * Non quand les seules clés sont celles de fournisseurs qui ne le savent pas.
+     */
+    private fun offered(able: List<AiProvider>): Boolean = AiProviders.all.none { hasKey(it) } || able.any { hasKey(it) }
+    val speechOffered: Boolean get() = offered(AiProviders.forSpeech)
+    val imagesOffered: Boolean get() = offered(AiProviders.forImages)
 
     @Synchronized fun saveKey(provider: AiProvider, value: String): Boolean {
         // Un jeton fourni par la personne, jamais écrit en clair, même si le Keystore échoue.

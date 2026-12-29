@@ -29,7 +29,7 @@ import java.util.UUID
 import java.util.concurrent.Executors
 import javax.net.ssl.HttpsURLConnection
 
-/** Requêtes bornées vers l'API OpenAI, sans journalisation des titres, sons, jetons ou réponses. */
+/** Requêtes bornées vers l'API du fournisseur choisi, sans journalisation des titres, sons, jetons ou réponses. */
 internal object AiClient {
     /** Une image JPEG en base64 pèse quelques centaines de ko ; large marge si le service répond en PNG. */
     private const val IMAGE_BYTES = 12 * 1024 * 1024
@@ -111,7 +111,9 @@ internal object AiClient {
      */
     fun checkKey(c: Context, provider: AiProvider, done: (Result<List<String>>) -> Unit) = run(c, { provider }, { task, ctx, _, pr, key ->
         // La liste dit aussi quels modèles proposés par Toque ce compte ne connaît pas (rendus dans le résultat).
-        val missing = AiProtocol.missingModels(pr, request(task, ctx, pr, key, "models", "", 0, maxBytes = 2 * 1024 * 1024, method = "GET"))
+        val missing = AiProtocol.missingModels(pr, request(task, ctx, pr, key,
+            // Anthropic rend sa liste par pages : la plus grande page suffit à la lire en une fois.
+            if (pr === AiProviders.ANTHROPIC) "models?limit=1000" else "models", "", 0, maxBytes = 2 * 1024 * 1024, method = "GET"))
         if (missing.isNotEmpty()) note(ctx, "${pr.id} models : absents de la liste du compte : " + missing.joinToString(", "))
         missing
     }, done)
@@ -268,6 +270,14 @@ internal object AiClient {
             }
             throw Fault(tr("Réponse IA invalide ou incomplète. Réessayez."))
         }
+        if (pr === AiProviders.ANTHROPIC) {
+            val body = AiProtocol.anthropicRequest(model, instructions, input, ask).toByteArray(Charsets.UTF_8)
+            val started = android.os.SystemClock.elapsedRealtime()
+            val raw = request(task, c, pr, key, "messages", "application/json", body.size,
+                readTimeout = wait) { it.write(body) }
+            took(c, pr, "messages", model, started, raw)
+            return AiProtocol.anthropicText(raw)
+        }
         val body = AiProtocol.responseRequest(model, instructions, input, ask).toByteArray(Charsets.UTF_8)
         val started = android.os.SystemClock.elapsedRealtime()
         val raw = request(task, c, pr, key, "responses", "application/json", body.size,
@@ -290,7 +300,10 @@ internal object AiClient {
             conn.requestMethod = method
             conn.connectTimeout = 15000
             conn.readTimeout = readTimeout
-            conn.setRequestProperty("Authorization", "Bearer $key")
+            if (pr === AiProviders.ANTHROPIC) {
+                conn.setRequestProperty("x-api-key", key)
+                conn.setRequestProperty("anthropic-version", AiProtocol.ANTHROPIC_VERSION)
+            } else conn.setRequestProperty("Authorization", "Bearer $key")
             conn.setRequestProperty("Accept", "application/json")
             if (method == "POST") {
                 conn.setRequestProperty("Content-Type", type)

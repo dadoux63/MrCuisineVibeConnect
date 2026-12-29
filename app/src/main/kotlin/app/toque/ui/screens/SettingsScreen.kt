@@ -134,6 +134,8 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
     private lateinit var supportQr: QrView
     private lateinit var aiKeys: LinearLayout
     private lateinit var aiModels: LinearLayout
+    private lateinit var aiVoice: LinearLayout
+    private lateinit var aiImages: LinearLayout
     private lateinit var aiCosts: TextView
     private lateinit var aiImageCosts: TextView
     private lateinit var aiDiets: TextView
@@ -416,7 +418,7 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         val s = app.toque.ai.AiSettings(c)
         group(p, tr("Assistant IA"))
         p.addView(toggle(tr("Traitement cloud"), s.cloud) { s.cloud = it; refreshAi() })
-        p.addView(hint(tr("Les demandes et les enregistrements sont envoyés directement au fournisseur choisi (OpenAI ou Mistral) lorsque le cloud est activé. Des frais API peuvent s'appliquer.")), Ui.lp(b = 8))
+        p.addView(hint(tr("Les demandes et les enregistrements sont envoyés directement au fournisseur choisi (OpenAI, Mistral ou Anthropic) lorsque le cloud est activé. Des frais API peuvent s'appliquer.")), Ui.lp(b = 8))
         // Les clés d'abord, bien visibles : sans clé, rien d'autre sur cette page ne sert.
         group(p, tr("Clés API"))
         aiKeys = Ui.vertical(c)
@@ -428,11 +430,13 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
             code to if (code == "auto") tr("Automatique") else java.util.Locale(code).getDisplayLanguage(app.toque.core.i18n.I18n.locale)
         }
         p.addView(choice(tr("Langue"), dropdown(langs, s.language) { s.language = it }))
-        group(p, tr("Recherche vocale"))
-        p.addView(choice(tr("Sensibilité du microphone"), dropdown(listOf(4, 8, 16, 32).map { it.toString() to "×$it" },
+        aiVoice = Ui.vertical(c)
+        p.addView(aiVoice, Ui.lp())
+        group(aiVoice, tr("Recherche vocale"), separated = true)
+        aiVoice.addView(choice(tr("Sensibilité du microphone"), dropdown(listOf(4, 8, 16, 32).map { it.toString() to "×$it" },
             s.sensitivity.toString()) { s.sensitivity = it.toInt() }))
-        p.addView(toggle(tr("Reconnaissance automatique"), s.automatic) { s.automatic = it })
-        p.addView(hint(tr("Après l'arrêt de l'enregistrement, envoyer automatiquement la prise si le cloud est actif.")), Ui.lp(b = 8))
+        aiVoice.addView(toggle(tr("Reconnaissance automatique"), s.automatic) { s.automatic = it })
+        aiVoice.addView(hint(tr("Après l'arrêt de l'enregistrement, envoyer automatiquement la prise si le cloud est actif.")), Ui.lp(b = 8))
         p.addView(toggle(tr("Proposer des recettes IA"), s.offerRecipes) { s.offerRecipes = it })
         p.addView(toggle(tr("Lire les étapes de cuisson"), s.speech) { s.speech = it })
         p.addView(hint(tr("Lecture par une voix Android installée sur le robot, si disponible.")), Ui.lp(b = 8))
@@ -440,14 +444,16 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         p.addView(link(tr("Régime et intolérances")) { a.push(AiDietScreen(a)) })
         aiDiets = hint("")
         p.addView(aiDiets, Ui.lp(b = 8))
-        p.addView(choice(tr("Créer une image de la recette"), dropdown(listOf(
+        aiImages = Ui.vertical(c)
+        p.addView(aiImages, Ui.lp())
+        aiImages.addView(choice(tr("Créer une image de la recette"), dropdown(listOf(
             app.toque.ai.AiSettings.IMAGE_ASK to tr("Demander à chaque fois"),
             app.toque.ai.AiSettings.IMAGE_ALWAYS to tr("Toujours"),
             app.toque.ai.AiSettings.IMAGE_NEVER to tr("Jamais"),
         ), s.images) { s.images = it }))
-        p.addView(hint(tr("À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.", s.imageProvider.label)), Ui.lp(b = 8))
-        p.addView(choice(tr("Modèle d'image"), dropdown(s.imageProvider.image.map { it to it }, s.imageModel) { s.imageModel = it }))
-        p.addView(choice(tr("Qualité de l'image"), dropdown(listOf("low" to tr("Basse"), "medium" to tr("Moyenne"), "high" to tr("Haute")),
+        aiImages.addView(hint(tr("À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.", s.imageProvider.label)), Ui.lp(b = 8))
+        aiImages.addView(choice(tr("Modèle d'image"), dropdown(s.imageProvider.image.map { it to it }, s.imageModel) { s.imageModel = it }))
+        aiImages.addView(choice(tr("Qualité de l'image"), dropdown(listOf("low" to tr("Basse"), "medium" to tr("Moyenne"), "high" to tr("Haute")),
             s.imageQuality) { s.imageQuality = it }))
         // Ce que le robot a retenu de la liste de courses rangée par l'IA, et de quoi l'oublier.
         group(p, tr("Liste de courses"))
@@ -462,6 +468,12 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         p.addView(aiCosts, Ui.lp(b = 6))
         aiImageCosts = hint("")
         p.addView(aiImageCosts, Ui.lp(b = 12))
+        refreshAiPage()
+    }
+
+    /** La page entière : une clé saisie ou effacée change aussi les fournisseurs et les fonctions proposés. */
+    private fun refreshAiPage() {
+        if (!::aiCosts.isInitialized) return
         fillAiModels()
         refreshAi()
     }
@@ -489,12 +501,14 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         val providers = app.toque.core.ai.AiProviders
         openList?.dismiss()
         aiModels.removeAllViews()
-        aiModels.addView(choice(tr("Fournisseur pour la voix"), dropdown(providers.forSpeech.map { it.id to it.label }, s.speechProvider.id) {
-            s.speechProvider = providers.of(it); aiModels.post { fillAiModels(); refreshAi() }
-        }))
-        aiModels.addView(choice(tr("Modèle de transcription"), dropdown(s.speechProvider.transcription.map {
-            it to if (it == "whisper-1") "$it · " + tr("ancien modèle") else it
-        }, s.transcriptionModel) { s.transcriptionModel = it; refreshAi() }))
+        if (s.speechOffered) {
+            aiModels.addView(choice(tr("Fournisseur pour la voix"), dropdown(providers.forSpeech.map { it.id to it.label }, s.speechProvider.id) {
+                s.speechProvider = providers.of(it); aiModels.post { fillAiModels(); refreshAi() }
+            }))
+            aiModels.addView(choice(tr("Modèle de transcription"), dropdown(s.speechProvider.transcription.map {
+                it to if (it == "whisper-1") "$it · " + tr("ancien modèle") else it
+            }, s.transcriptionModel) { s.transcriptionModel = it; refreshAi() }))
+        }
         aiModels.addView(choice(tr("Fournisseur pour le texte"), dropdown(providers.forText.map { it.id to it.label }, s.textProvider.id) {
             s.textProvider = providers.of(it); aiModels.post { fillAiModels(); refreshAi() }
         }))
@@ -509,6 +523,10 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         val s = app.toque.ai.AiSettings(c)
         val models = app.toque.core.ai.AiModels
         fillAiKeys()
+        // Ni voix ni image chez un fournisseur de texte seul : leurs réglages ne serviraient à rien.
+        aiVoice.visibility = if (s.speechOffered) View.VISIBLE else View.GONE
+        aiImages.visibility = if (s.imagesOffered) View.VISIBLE else View.GONE
+        aiImageCosts.visibility = aiImages.visibility
         val diets = app.toque.core.ai.AiDiets.of(s.diets)
         aiDiets.text = if (diets.isEmpty()) tr("Aucune contrainte : les recettes IA ne suivent aucun régime particulier.")
             else diets.joinToString(" · ") { it.label }
@@ -521,7 +539,9 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
             models.IMAGE_OUTPUT) + (if (last > 0) "\n" + tr("Dernière image créée : %.4f USD", last) else "")
         // Un modèle sans tarif dans la documentation n'a pas d'estimation : rien n'est inventé.
         fun usd(v: Double?) = if (v == null) tr("tarif non documenté") else String.format(app.toque.core.i18n.I18n.locale, "%.4f USD", v)
-        aiCosts.text = tr("Une minute de voix (%s) : %s\nUne recherche (%s) : %s\nUne recette (%s) : %s\nTarifs indicatifs des 21 et 22/12/2026.",
+        if (!s.speechOffered) aiCosts.text = tr("Une recherche (%s) : %s\nUne recette (%s) : %s\nTarifs indicatifs du 29/12/2026.",
+            s.searchModel, usd(models.searchCost(s.searchModel)), s.textModel, usd(models.recipeCost(s.textModel)))
+        else aiCosts.text = tr("Une minute de voix (%s) : %s\nUne recherche (%s) : %s\nUne recette (%s) : %s\nTarifs indicatifs des 21 et 22/12/2026.",
             s.transcriptionModel, usd(models.audioCost(s.transcriptionModel, 60.0)),
             s.searchModel, usd(models.searchCost(s.searchModel)), s.textModel, usd(models.recipeCost(s.textModel)))
     }
@@ -1692,7 +1712,7 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
     private var unsubTandoor: (() -> Unit)? = null
 
     override fun onShow() {
-        refreshAi()
+        refreshAiPage()
         mode = a.prefs.mode
         renderModes()
         renderMode()
