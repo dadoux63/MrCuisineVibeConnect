@@ -165,6 +165,9 @@ class AiProtocolTest {
         assertTrue(runCatching { AiProtocol.anthropicText("<html>") }.isFailure)
 
         // Une recette de Claude passe par la même relecture que les autres ; les tarifs donnent une estimation.
+        assertEquals("claude-sonnet-5-6", AiProviders.ANTHROPIC.recipe)
+        assertTrue("claude-haiku-5-5" in AiProviders.ANTHROPIC.text)
+        assertEquals(0.0017, AiModels.recipeCost("claude-haiku-5-5")!!, 1e-9)
         assertEquals(0.034, AiModels.recipeCost(AiProviders.ANTHROPIC.recipe)!!, 1e-9)
         val credit = """{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."},"request_id":"req_1"}"""
         assertEquals("Erreur du service IA (400).\ninvalid_request_error · Your credit balance is too low to access the Anthropic API.",

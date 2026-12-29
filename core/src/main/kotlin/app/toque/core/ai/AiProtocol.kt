@@ -54,11 +54,12 @@ object AiProviders {
         image = emptyList())
     /**
      * Documentation Anthropic du 29/12/2026. Claude écrit et lit, mais ne transcrit pas la voix et ne crée pas d'image :
-     * ces deux listes sont vides. Haiku comprend les recherches ; Sonnet est proposé pour les recettes, Opus en plus fort.
+     * ces deux listes sont vides. Haiku comprend les recherches. Pour les recettes : Sonnet d'office, Opus en plus fort,
+     * et Haiku au choix, vingt fois moins cher que Sonnet au jeton ; sa qualité pour une recette n'est pas éprouvée.
      */
     val ANTHROPIC = AiProvider("anthropic", "Anthropic (Claude)", "api.anthropic.com",
         transcription = emptyList(),
-        text = listOf("claude-sonnet-5-6", "claude-opus-5-6"),
+        text = listOf("claude-sonnet-5-6", "claude-opus-5-6", "claude-haiku-5-5"),
         search = "claude-haiku-5-5", recipe = "claude-sonnet-5-6",
         image = emptyList())
     val all = listOf(OPENAI, MISTRAL, ANTHROPIC)
