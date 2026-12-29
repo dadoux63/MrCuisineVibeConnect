@@ -25,12 +25,14 @@ import app.toque.core.i18n.I18n
 import app.toque.core.i18n.tr
 import app.toque.core.machine.RootShell
 import app.toque.core.machine.Snapshot
+import app.toque.core.net.RecipeInbox
 import app.toque.core.robot.Feature
 import app.toque.core.robot.RobotProfiles
 import app.toque.core.time.ZoneLookup
 import app.toque.core.update.Release
 import app.toque.keyboard.KeyboardJob
 import app.toque.keyboard.Keyboards
+import app.toque.recipes.CookomixInbox
 import app.toque.recipes.LidlSync
 import app.toque.core.recipes.McOnline
 import app.toque.recipes.OnlineSync
@@ -108,6 +110,7 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
     private lateinit var haDot: View
     private lateinit var modeText: TextView
     private var unsubCompanion: (() -> Unit)? = null
+    private lateinit var inboxText: TextView
     private var settingTime = false
     private var mode = a.prefs.mode
 
@@ -735,6 +738,29 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
         files.addView(Ui.button(c, tr("Exporter"), Ui.Style.SECONDARY, Icon.Kind.UPLOAD, height = 52, textSize = 18f) { recipeFiles(export = true) }, Ui.lp(Ui.WRAP, Ui.WRAP, r = 10))
         files.addView(Ui.button(c, tr("Importer"), Ui.Style.SECONDARY, Icon.Kind.DOWNLOAD, height = 52, textSize = 18f) { recipeFiles(export = false) })
         p.addView(files, Ui.lp(t = 12, b = 8))
+        // Recette Cookomix envoyée depuis le téléphone : page web et API sur le réseau local.
+        group(p, tr("Depuis le téléphone"))
+        p.addView(toggle(tr("Recevoir des recettes Cookomix du téléphone"), a.prefs.cookomixInbox) { on ->
+            a.prefs.cookomixInbox = on
+            CookomixInbox.apply(a.app)
+            renderInbox()
+        }, Ui.lp(t = 8))
+        p.addView(hint(tr("Ouvrez l'adresse ci-dessous sur le téléphone (même Wi-Fi), collez l'adresse d'une recette Cookomix : le robot la convertit et l'ajoute ici. Une recette à la fois, pour votre usage personnel.")),
+            Ui.lp(t = 4))
+        inboxText = hint("").apply { setTextIsSelectable(true) }
+        // Nouveau jeton : l'ancien est refusé aussitôt (raccourcis du téléphone à refaire).
+        p.addView(setting(inboxText, Ui.button(c, tr("Nouveau jeton"), Ui.Style.SECONDARY, Icon.Kind.SYNC, height = 52, textSize = 18f) {
+            a.prefs.homeToken = RecipeInbox.newToken()
+            renderInbox()
+        }), Ui.lp(t = 8, b = 8))
+        renderInbox()
+        // Recette reçue : recalculée pour le foyer (le même réglage que le − / + de la recette).
+        val people = (1..12).map { it.toString() to tr("%d pers.", it) }
+        p.addView(choice(tr("Personnes à table"), dropdown(people, a.prefs.householdServings.toString()) { n ->
+            a.prefs.householdServings = n.toInt()
+        }, width = 200), Ui.lp(t = 8))
+        p.addView(hint(tr("Les recettes reçues du téléphone s'ouvrent avec les quantités et les pesées recalculées pour ce nombre de personnes (de la moitié au double de la recette, jusqu'au quart au-delà de 6 personnes). Les temps et les températures restent ceux de la recette.")),
+            Ui.lp(t = 4, b = 8))
     }
 
     /** L'appli d'origine du robot : y reprendre ses recettes (là où Toque sait lire sa base), ou l'ouvrir. */
@@ -784,6 +810,8 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
             a.machine.reconfigure { a.refusal(it) }
         }, Ui.lp(t = 8))
         p.addView(hint(tr("Toque compare la masse posée au bol vide mémorisé : un bol replacé avec du contenu n'est jamais remis à zéro.")), Ui.lp(t = 4))
+        p.addView(toggle(tr("Balance sur toutes les étapes des recettes"), a.prefs.scaleOnAllSteps) { a.prefs.scaleOnAllSteps = it }, Ui.lp(t = 12))
+        p.addView(hint(tr("Poids et Tare restent à portée sur les étapes sans pesée (« Ajoutez 600 ml d'eau… »). Masqués pendant un programme.")), Ui.lp(t = 4))
         // Le bol vide mémorisé et, à sa droite, le bouton pour l'oublier : montré seulement s'il y en a un.
         val bowlState = hint("")
         var forget: View? = null
@@ -1156,6 +1184,21 @@ class SettingsScreen(a: MainActivity, private val startOn: Family? = null) : Scr
             letterSpacing = 0.08f
         }, Ui.lp(t = 14, b = 2))
     }
+
+    /** Adresse à ouvrir sur le téléphone ; le jeton est dans le fragment (#), jamais envoyé sur le réseau par le navigateur. */
+    private fun renderInbox() {
+        if (!::inboxText.isInitialized) return
+        inboxText.text = if (!a.prefs.cookomixInbox) tr("Désactivé.")
+        else tr("Sur le téléphone : http://%s:%d/#t=%s", localAddress() ?: "?", CookomixInbox.port, a.prefs.homeToken)
+    }
+
+    /** Adresse IPv4 du robot sur le réseau local (sans permission Wi-Fi). */
+    private fun localAddress(): String? = try {
+        java.net.NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+            .filter { it.isUp && !it.isLoopback }
+            .flatMap { it.inetAddresses.toList() }
+            .firstOrNull { it is java.net.Inet4Address && !it.isLoopbackAddress }?.hostAddress
+    } catch (_: Exception) { null }
 
     /** Trait fin entre deux réglages. */
     private fun line(page: LinearLayout) {

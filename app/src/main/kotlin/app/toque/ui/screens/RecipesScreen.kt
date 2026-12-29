@@ -59,8 +59,8 @@ class RecipesScreen(
     /** Ouverte par le « + » d'un jour du planning : toucher une recette propose de la poser ce jour-là. */
     private val planDay: Int? = null,
 ) : Screen(a) {
-    /** Listes tirées des cuissons : dernières recettes cuisinées, ou les plus cuisinées. */
-    enum class Usage { NONE, RECENT, MOST }
+    /** Listes ordonnées : dernières recettes cuisinées, les plus cuisinées, ou celles prévues cette semaine. */
+    enum class Usage { NONE, RECENT, MOST, WEEK }
 
     private var recipeCount = -1
     override val title = when {
@@ -68,6 +68,7 @@ class RecipesScreen(
         favorites -> tr("Favoris")
         initialUsage == Usage.RECENT -> tr("Récentes")
         initialUsage == Usage.MOST -> tr("Fréquentes")
+        initialUsage == Usage.WEEK -> tr("Cette semaine")
         else -> tr("Recettes")
     }
     override val titleCounter: String?
@@ -86,6 +87,7 @@ class RecipesScreen(
     private var selection = when {
         initialUsage == Usage.RECENT -> ChipSelection.of(RecipeChip.RECENT)
         initialUsage == Usage.MOST -> ChipSelection.of(RecipeChip.FREQUENT)
+        initialUsage == Usage.WEEK -> ChipSelection.of(RecipeChip.WEEK)
         favorites -> ChipSelection.of(RecipeChip.FAVORITES)
         else -> kept.selection
     }
@@ -117,6 +119,8 @@ class RecipesScreen(
     private lateinit var generateBtn: View
     private lateinit var changeSearchBtn: View
     private var refreshBtn: View? = null
+    /** « Vider la semaine » : visible sur la pastille « Cette semaine » quand des recettes y sont prévues. */
+    private lateinit var clearWeekBtn: View
     private lateinit var newRecipeBtn: Icon
     private val chipViews = ArrayList<View>()
     private val visibleChipList = ArrayList<RecipeChip>()
@@ -189,6 +193,9 @@ class RecipesScreen(
             refreshBtn = Ui.button(c, tr("Actualiser"), Ui.Style.SECONDARY, Icon.Kind.SYNC, height = 64, textSize = 18f) { refreshFavorites() }
                 .also { bar.addView(it, Ui.lp(Ui.WRAP, Ui.WRAP, l = 12)) }
         }
+        clearWeekBtn = Ui.button(c, tr("Vider la semaine"), Ui.Style.SECONDARY, Icon.Kind.TRASH, height = 64, textSize = 18f) { askClearWeek() }
+        clearWeekBtn.visibility = View.GONE
+        bar.addView(clearWeekBtn, Ui.lp(Ui.WRAP, Ui.WRAP, l = 12))
         sourceBtn = roundActionBtn(Icon.Kind.FILTER) { openSource(byKnob = false) }.also {
             bar.addView(it, LinearLayout.LayoutParams(Ui.u(64), Ui.u(64)).apply { leftMargin = Ui.u(12) })
         }
@@ -273,6 +280,7 @@ class RecipesScreen(
         val barH = Ui.u(if (visible) 54 else 64)
         (searchField.layoutParams as LinearLayout.LayoutParams).height = barH
         refreshBtn?.minimumHeight = barH
+        clearWeekBtn.minimumHeight = barH
         val btnPad = Ui.u(if (visible) 14 else 18)
         for (btn in listOf(microphoneBtn, sourceBtn, sortButton, newRecipeBtn)) {
             (btn.layoutParams as LinearLayout.LayoutParams).apply { width = barH; height = barH }
@@ -508,7 +516,7 @@ class RecipesScreen(
     }
 
     private fun visibleChips(): List<RecipeChip> =
-        selection.chips(a.app.recipes.index).filter { it.filter.source == null }
+        selection.chips(a.app.recipes.index, a.app.recipes.weekCount > 0).filter { it.filter.source == null }
 
     private fun buildChips() {
         val before = chipViews.size
@@ -532,8 +540,21 @@ class RecipesScreen(
         else if (knob.shown && knob.index in CHIPS_START until (CHIPS_START + chipViews.size)) {
             KnobFocus.frame(chipViews[knob.index - CHIPS_START], true, 40f, chipLit(knob.index - CHIPS_START))
         }
+        val repo = a.app.recipes
+        clearWeekBtn.visibility = if (selection.usage == RecipeChip.Kind.WEEK && repo.weekCount > 0) View.VISIBLE else View.GONE
         refreshSourceBtn()
         refreshSort()
+    }
+
+    /** Vide « Cette semaine » après confirmation (les recettes restent dans Mes recettes). */
+    private fun askClearWeek() {
+        a.hideKeyboard()
+        a.confirm(tr("Vider la semaine"),
+            tr("Retirer toutes les recettes de « Cette semaine » ? Elles restent dans Mes recettes."),
+            tr("Vider"), icon = Icon.Kind.TRASH) {
+            a.app.recipes.clearWeek()
+            a.toast(tr("Semaine vidée"))
+        }
     }
 
     /** La pastille n° [i] est allumée (fond de la couleur d'accent). */
@@ -569,13 +590,13 @@ class RecipesScreen(
         val loaded = repo.loaded
         refreshSort()
         searchExec.execute {
-            val hits = if (spec == null) sel.select(index, q, order, { repo.recentIds() }, { repo.mostCookedIds() })
+            val hits = if (spec == null) sel.select(index, q, order, { repo.recentIds() }, { repo.mostCookedIds() }, { repo.weekIds() })
                 else if (!index.full) emptyList()
                 else {
                     val found = spec.select(index, sel.filter)
                     if (sel.byUsage) {
                         val byId = found.associateBy { it.entry.id }
-                        sel.select(index, "", order, { repo.recentIds() }, { repo.mostCookedIds() }).mapNotNull { byId[it.entry.id] }
+                        sel.select(index, "", order, { repo.recentIds() }, { repo.mostCookedIds() }, { repo.weekIds() }).mapNotNull { byId[it.entry.id] }
                     } else RecipeSort.apply(found, order)
                 }
             view.post {
@@ -621,6 +642,8 @@ class RecipesScreen(
                 tr("Les recettes Lidl apparaîtront après la première synchronisation.\nRéglages › Recettes › Lidl › Synchroniser.")
             none -> tr("Les recettes Lidl apparaîtront après la première synchronisation, une fois Toque installé sur le robot.")
             waitingFull -> tr("Recherche dans les ingrédients…")
+            selection.usage == RecipeChip.Kind.WEEK && query.isBlank() ->
+                tr("Aucune recette prévue cette semaine.\nPartagez une recette Jow vers Toque depuis le téléphone, ou collez plusieurs liens sur la page d'import du robot.")
             selection.byUsage && query.isBlank() -> tr("Aucune recette cuisinée pour l'instant.\nLes recettes apparaissent ici dès leur première cuisson.")
             selection == ChipSelection.of(RecipeChip.FAVORITES) && query.isBlank() -> tr("Aucun favori pour l'instant.\nTouchez l'étoile d'une recette pour l'ajouter.")
             selection == ChipSelection.of(RecipeChip.COMMUNITY) && query.isBlank() ->

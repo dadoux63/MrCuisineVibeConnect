@@ -101,6 +101,10 @@ class Prefs(context: Context) {
     var invertBowl: Boolean by boolPref("invertBowl", false, sync = true)
     /** Montée progressive de la vitesse quand le contenu est chaud (≥ 60 °C). */
     var hotRamp: Boolean by boolPref("hotRamp", true, sync = true)
+
+    /** Recettes : balance compacte (poids, Tare) sur les étapes sans pesée, hors programme en cours. */
+    var scaleOnAllSteps: Boolean by boolPref("scaleOnAllSteps", true, sync = true)
+
     /** Balance remise à zéro quand le bol vide est replacé sur le socle. */
     var bowlAutoZero: Boolean by boolPref("bowlAutoZero", true, sync = true)
     /** Masse du bol vide apprise (g), 0 = inconnue. */
@@ -307,6 +311,36 @@ class Prefs(context: Context) {
 
     /** Son joué quand la quantité à peser est atteinte (voir Sounds.WEIGH_SOUNDS). */
     var weighSound: String by stringPref("weighSound", "ding")
+    /**
+     * Jeton de la réception de recettes (page 8767, Cookomix et Jow). La clé garde son ancien nom
+     * (« homeToken », de l'ancien serveur domotique 8766) pour que les raccourcis du téléphone restent bons.
+     */
+    var homeToken: String
+        get() = p.getString("homeToken", "") ?: ""
+        set(v) {
+            p.edit().putString("homeToken", v).commit()
+        }
+
+    /**
+     * Recevoir l'adresse d'une recette Cookomix depuis le téléphone (page web et API sur le réseau
+     * local, port [app.toque.core.net.RecipeInbox.DEFAULT_PORT]), éteint par défaut.
+     */
+    var cookomixInbox: Boolean
+        get() = p.getBoolean("cookomixInbox", false)
+        set(v) {
+            p.edit().putBoolean("cookomixInbox", v).commit()
+        }
+
+    /**
+     * Personnes à table chez soi : une recette reçue du téléphone (Cookomix, Jow) s'ouvre recalculée
+     * pour ce nombre, comme si on l'avait réglé à la main (« Revenir à … » la remet comme à la source).
+     */
+    var householdServings: Int
+        get() = p.getInt("householdServings", app.toque.core.recipes.Jow.COUVERTS_DEFAUT).coerceIn(1, 12)
+        set(v) {
+            p.edit().putInt("householdServings", v.coerceIn(1, 12)).commit()
+        }
+
     /** Prévenir quand une nouvelle version de Toque est publiée (au démarrage et au réveil). */
     var updateAlerts: Boolean by boolPref("updateAlerts", true)
     var lastUpdateCheckMs: Long by longPref("lastUpdateCheckMs", 0L)
