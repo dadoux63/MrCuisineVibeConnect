@@ -867,6 +867,13 @@ class AiAssistantTest {
         activity.home()
         idle(3)
 
+        // Haiku peut aussi écrire les recettes, sur choix ; le choix est gardé quand on change de fournisseur.
+        s.textProvider = claude
+        s.textModel = "claude-haiku-5-5"
+        s.textProvider = AiProviders.OPENAI
+        s.textProvider = claude
+        assertEquals("claude-haiku-5-5", s.textModel)
+
         // Un choix fait dans les réglages passe avant la clé trouvée ; une clé OpenAI rend la voix et les images.
         s.textProvider = AiProviders.OPENAI
         assertSame(AiProviders.OPENAI, s.textProvider)
