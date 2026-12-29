@@ -1335,5 +1335,7 @@
   "Pas cette fois": "Diesmal nicht",
   "Demander à chaque fois": "Jedes Mal fragen",
   "Toujours": "Immer",
-  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "Beim Speichern eines KI-Rezepts können Titel und Zutaten an %s gesendet werden, um ein Bild des Gerichts zu erstellen. Jedes Bild wird über Ihren API-Schlüssel abgerechnet."
+  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "Beim Speichern eines KI-Rezepts können Titel und Zutaten an %s gesendet werden, um ein Bild des Gerichts zu erstellen. Jedes Bild wird über Ihren API-Schlüssel abgerechnet.",
+  "Balance sur toutes les étapes des recettes": "Waage bei allen Rezeptschritten",
+  "Poids et Tare restent à portée sur les étapes sans pesée (« Ajoutez 600 ml d'eau… »). Masqués pendant un programme.": "Gewicht und Tara bleiben bei Schritten ohne Abwiegen verfügbar („600 ml Wasser hinzufügen…“). Während eines Programms ausgeblendet."
 }

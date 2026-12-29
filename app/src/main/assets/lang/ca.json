@@ -1335,5 +1335,7 @@
   "Pas cette fois": "Aquesta vegada no",
   "Demander à chaque fois": "Pregunta cada vegada",
   "Toujours": "Sempre",
-  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "En desar una recepta d'IA, el títol i els ingredients es poden enviar a %s per crear una imatge del plat. Cada imatge es factura a la vostra clau API."
+  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "En desar una recepta d'IA, el títol i els ingredients es poden enviar a %s per crear una imatge del plat. Cada imatge es factura a la vostra clau API.",
+  "Balance sur toutes les étapes des recettes": "Bàscula a tots els passos de les receptes",
+  "Poids et Tare restent à portée sur les étapes sans pesée (« Ajoutez 600 ml d'eau… »). Masqués pendant un programme.": "El pes i la tara continuen a mà als passos sense pesatge («Afegiu 600 ml d'aigua…»). Amagats durant un programa."
 }

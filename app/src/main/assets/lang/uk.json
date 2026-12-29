@@ -1335,5 +1335,7 @@
   "Pas cette fois": "Не цього разу",
   "Demander à chaque fois": "Питати щоразу",
   "Toujours": "Завжди",
-  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "Під час збереження рецепта ШІ його назву та інгредієнти можна надіслати до %s, щоб створити зображення страви. Кожне зображення оплачується з вашого ключа API."
+  "À l'enregistrement d'une recette IA, son titre et ses ingrédients peuvent être envoyés à %s pour créer une image du plat. Chaque image est facturée sur votre clé API.": "Під час збереження рецепта ШІ його назву та інгредієнти можна надіслати до %s, щоб створити зображення страви. Кожне зображення оплачується з вашого ключа API.",
+  "Balance sur toutes les étapes des recettes": "Ваги на всіх кроках рецептів",
+  "Poids et Tare restent à portée sur les étapes sans pesée (« Ajoutez 600 ml d'eau… »). Masqués pendant un programme.": "Вага й тара доступні на кроках без зважування («Додайте 600 мл води…»). Приховані під час програми."
 }

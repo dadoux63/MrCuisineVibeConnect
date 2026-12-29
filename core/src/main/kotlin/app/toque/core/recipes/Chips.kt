@@ -9,7 +9,7 @@ import app.toque.core.i18n.tr
  */
 data class RecipeChip(val kind: Kind, val category: String = "") {
     enum class Kind(val key: String) {
-        ALL("all"), RECENT("recent"), FREQUENT("frequent"), FAVORITES("favorites"), USER("user"), COMMUNITY("community"), QUICK("quick"), CATEGORY("category"),
+        ALL("all"), WEEK("week"), RECENT("recent"), FREQUENT("frequent"), FAVORITES("favorites"), USER("user"), COMMUNITY("community"), QUICK("quick"), CATEGORY("category"),
         /** Recettes d'un serveur Mealie (ajoutée après les autres : son rang ne déplace aucune clé). */
         MEALIE("mealie"),
         /** Recipes of a Tandoor server (added last: its rank moves no key). */
@@ -27,6 +27,7 @@ data class RecipeChip(val kind: Kind, val category: String = "") {
     /** Texte de la pastille : traduit pour les filtres fixes, tel quel pour une catégorie (donnée du catalogue). */
     val label: String get() = when (kind) {
         Kind.ALL -> tr("Toutes")
+        Kind.WEEK -> tr("Cette semaine")
         Kind.RECENT -> tr("Récentes")
         Kind.FREQUENT -> tr("Fréquentes")
         Kind.FAVORITES -> tr("Favoris")
@@ -40,8 +41,11 @@ data class RecipeChip(val kind: Kind, val category: String = "") {
         Kind.CATEGORY -> category
     }
 
-    /** Récentes et Fréquentes : l'ordre vient des cuissons, la recherche ne fait que filtrer. */
-    val byUsage: Boolean get() = kind == Kind.RECENT || kind == Kind.FREQUENT
+    /**
+     * Récentes et Fréquentes : l'ordre vient des cuissons ; Cette semaine : l'ordre d'arrivée des
+     * recettes prévues. La recherche ne fait que filtrer.
+     */
+    val byUsage: Boolean get() = kind == Kind.RECENT || kind == Kind.FREQUENT || kind == Kind.WEEK
 
     /** Filtre de recherche équivalent. */
     val filter: RecipeFilter get() = when (kind) {
@@ -59,6 +63,7 @@ data class RecipeChip(val kind: Kind, val category: String = "") {
 
     companion object {
         val ALL = RecipeChip(Kind.ALL)
+        val WEEK = RecipeChip(Kind.WEEK)
         val RECENT = RecipeChip(Kind.RECENT)
         val FREQUENT = RecipeChip(Kind.FREQUENT)
         val FAVORITES = RecipeChip(Kind.FAVORITES)
@@ -77,13 +82,15 @@ data class RecipeChip(val kind: Kind, val category: String = "") {
         const val MAX_CATEGORIES = 30
 
         /**
-         * Les pastilles, dans l'ordre de l'écran : les fixes, « Mes recettes » (s'il y a une recette
+         * Les pastilles, dans l'ordre de l'écran : « Toutes », « Cette semaine » (si [week] : des recettes
+         * sont prévues, ou si c'est la pastille choisie), les autres fixes, « Mes recettes » (s'il y a une recette
          * perso, ou si c'est la pastille choisie), « Communauté » (de même, pour les recettes venues de
          * toqueapp.org), « Mealie » (de même), « 30 min max », puis les 30 premières catégories.
          */
-        fun list(index: SearchIndex, selected: RecipeChip? = null): List<RecipeChip> {
+        fun list(index: SearchIndex, selected: RecipeChip? = null, week: Boolean = false): List<RecipeChip> {
             val out = ArrayList<RecipeChip>(FIXED.size + 4 + MAX_CATEGORIES)
             out += FIXED
+            if (week || selected?.kind == Kind.WEEK) out.add(1, WEEK)
             if (selected?.kind == Kind.USER || index.entries.any { it.source == RecipeSource.USER }) out += USER
             if (selected?.kind == Kind.COMMUNITY || index.entries.any { it.source == RecipeSource.COMMUNITY }) out += COMMUNITY
             val members = index.entries.any { it.source == RecipeSource.LIDL_COMMUNITY }
@@ -98,8 +105,8 @@ data class RecipeChip(val kind: Kind, val category: String = "") {
 
         /**
          * Ce que montre la pastille [chip] avec le texte [query] : recherche tolérante (ou par
-         * ingrédients séparés par des virgules) dans le filtre de la pastille ; pour Récentes et
-         * Fréquentes, l'ordre des cuissons, que le texte ne fait que filtrer. [limit] borne la
+         * ingrédients séparés par des virgules) dans le filtre de la pastille ; pour Récentes,
+         * Fréquentes et Cette semaine, l'ordre de leur liste, que le texte ne fait que filtrer. [limit] borne la
          * recherche ; le robot montre tout (sa grille recycle ses cases), le téléphone charge page par page.
          */
         fun select(
@@ -109,11 +116,16 @@ data class RecipeChip(val kind: Kind, val category: String = "") {
             recentIds: () -> List<String> = { emptyList() },
             frequentIds: () -> List<String> = { emptyList() },
             limit: Int = Int.MAX_VALUE,
+            weekIds: () -> List<String> = { emptyList() },
         ): List<SearchIndex.Hit> {
             val f = chip.filter
             val found = if (query.contains(',')) index.withIngredients(query.split(','), f) else index.search(query, f, limit)
             if (!chip.byUsage) return found
-            val ids = if (chip.kind == Kind.RECENT) recentIds() else frequentIds()
+            val ids = when (chip.kind) {
+                Kind.RECENT -> recentIds()
+                Kind.WEEK -> weekIds()
+                else -> frequentIds()
+            }
             val byId = HashMap<String, SearchIndex.Entry>()
             for (e in index.entries) byId[e.id] = e
             val keep = if (query.isBlank()) null else found.mapTo(HashSet()) { it.entry.id }
